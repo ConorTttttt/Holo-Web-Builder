@@ -143,11 +143,12 @@ describe("Milestone 3 persistence error mapping", () => {
     ["Guest(\"OVERSIZED: project JSON exceeds 262144 bytes\")", "OVERSIZED"],
     ["Guest(\"INVALID: name must be 1-120 characters\")", "INVALID_INPUT"],
     ["SourceChainError(HeadMoved([...], [...], Some(ActionHash(uhCkk...)), ...))", "CONFLICT"],
+    ["Attempted to commit a bundle to the source chain, but the source chain head has moved since the bundle began. Bundle head: Some(uhCkk…), Current head: …", "CONFLICT"],
     ["WorkflowError(InvalidCommit(\"asset digest does not match\"))", "VALIDATION_FAILED"],
   ])("%s → %s, with no raw text copied", (message, code) => {
     const e = classifyError(ribosome(message), "zome.save_revision");
     expect(e.code).toBe(code);
-    expect(JSON.stringify(e)).not.toMatch(/expected parent|source chain|HeadMoved|uhCkk|262144|digest/);
+    expect(JSON.stringify(e)).not.toMatch(/expected parent|source chain|HeadMoved|uhCkk|262144|digest|Bundle head/);
   });
   it("every new code has a plain-language catalogue message", () => {
     for (const c of ["STALE_REVISION", "CONFLICT", "SAVE_OUTCOME_UNKNOWN", "UNSUPPORTED_MEDIA", "DNA_MISMATCH"] as const) {

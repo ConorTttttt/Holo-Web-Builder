@@ -273,10 +273,11 @@ export function classifyError(e: unknown, operation: Operation): AppError {
   if (/\bSTALE:/.test(msg)) return appError("STALE_REVISION", diag);
   if (/\bUNSUPPORTED_MEDIA:/.test(msg)) return appError("UNSUPPORTED_MEDIA", diag);
   if (/\bNOT_FOUND:/.test(msg)) return appError("NOT_FOUND", diag);
-  // Strict chain-top ordering: a concurrent write moved the chain head; nothing was written.
-  if (/HeadMoved/.test(msg)) return appError("CONFLICT", diag);
+  // Strict chain-top ordering: a concurrent write moved the chain head; nothing was
+  // written. (holochain_state 0.7.1 SourceChainError::HeadMoved display text.)
+  if (/HeadMoved|source chain head has moved/.test(msg)) return appError("CONFLICT", diag);
   if (/\bOVERSIZED\b/.test(msg)) return appError("OVERSIZED", diag);
-  if (/InvalidCommit|ValidationOutcome|\bInvalid\(/.test(msg)) return appError("VALIDATION_FAILED", diag);
+  if (/InvalidCommit|ValidationOutcome|\bInvalid\(/.test(msg)) return appError("VALIDATION_FAILED", diag); // "InvalidCommit error: …"
   if (/\bINVALID\b/.test(msg) && name === "ribosome_error") return appError("INVALID_INPUT", diag);
   if (/time(d)?[ -]?out/i.test(msg) || name === "AbortError") return appError("TIMEOUT", diag);
   if (httpStatus === 400 || httpStatus === 403) return appError("ORIGIN_REJECTED", diag);

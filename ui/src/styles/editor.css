@@ -272,8 +272,51 @@
   right: var(--ow-space-4);
   bottom: calc(var(--ow-statusbar-height) + var(--ow-space-4));
   z-index: 20;
-  max-width: 360px;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ow-space-2);
+}
+.ow-floating-notice > * {
   box-shadow: var(--ow-shadow-md);
+}
+.ow-floating-notice .ow-inline {
+  flex-wrap: wrap;
+  margin-top: var(--ow-space-2);
+}
+
+/* Revision history */
+.ow-history {
+  list-style: none;
+  margin: var(--ow-space-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ow-space-2);
+  max-height: 55vh;
+  overflow: auto;
+}
+.ow-history__item {
+  display: flex;
+  gap: var(--ow-space-3);
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: var(--ow-space-3);
+  border: var(--ow-border-width) solid var(--ow-color-border);
+  border-radius: var(--ow-radius-md);
+}
+.ow-history__actions {
+  display: flex;
+  gap: var(--ow-space-2);
+  flex-shrink: 0;
+}
+.ow-history__outline {
+  margin-top: var(--ow-space-2);
+  font-size: var(--ow-text-sm);
+}
+.ow-history__outline ul {
+  margin: 0;
+  padding-left: var(--ow-space-4);
 }
 
 /* Project JSON dialog */

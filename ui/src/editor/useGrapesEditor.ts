@@ -6,6 +6,7 @@ import type { Component, Editor } from "grapesjs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BLOCK_TYPES, LABELS } from "../project/schema";
 import { validateProject, type ValidatedProject } from "../project/validate";
+import type { AssetRegistry } from "./assets";
 import { blockDefinition } from "./components";
 import { createEditor, type DeviceId } from "./createEditor";
 import { moveSelected } from "./operations";
@@ -23,7 +24,9 @@ export interface EditorView {
   message: { tone: "info" | "success" | "danger"; text: string } | null;
 }
 
-export function useGrapesEditor(container: React.RefObject<HTMLDivElement | null>, initial: ValidatedProject) {
+export function useGrapesEditor(container: React.RefObject<HTMLDivElement | null>, initial: ValidatedProject, opts: { registry?: AssetRegistry; onSaveShortcut?: () => void } = {}) {
+  const saveRef = useRef(opts.onSaveShortcut);
+  saveRef.current = opts.onSaveShortcut;
   const [view, setView] = useState<EditorView>({ editor: null, selected: undefined, canUndo: false, canRedo: false, changes: 0, device: "desktop", version: 0, blocked: 0, message: null });
   const editorRef = useRef<Editor | null>(null);
 
@@ -42,12 +45,33 @@ export function useGrapesEditor(container: React.RefObject<HTMLDivElement | null
     editor.Keymaps.remove("core:paste");
     editor.Keymaps.add("ow:move-up", "alt+up", () => setView((v) => ({ ...v, message: toMsg(moveSelected(editor, -1)) })));
     editor.Keymaps.add("ow:move-down", "alt+down", () => setView((v) => ({ ...v, message: toMsg(moveSelected(editor, 1)) })));
+    // Ctrl+S / Cmd+S while the canvas has focus (the window listener in the editor
+    // screen covers the rest of the interface).
+    editor.Keymaps.add("ow:save", "⌘+s, ctrl+s", () => saveRef.current?.(), { prevent: true, force: true });
+
+    // Images: canvas-only style element mapping digests to verified blob: URLs.
+    const registry = opts.registry;
+    const injectAssetCss = (): void => {
+      const doc = editor.Canvas.getDocument();
+      if (doc === undefined || doc === null || registry === undefined) return;
+      let el = doc.getElementById("ow-asset-css");
+      if (el === null) {
+        el = doc.createElement("style");
+        el.id = "ow-asset-css";
+        doc.head.appendChild(el);
+      }
+      el.textContent = registry.css();
+    };
+    editor.on("canvas:frame:load", injectAssetCss);
+    const offRegistry = registry?.onChange(injectAssetCss);
 
     editor.loadProjectData(structuredClone(initial.data) as never);
     editor.UndoManager.clear();
     editor.clearDirtyCount();
 
     const sync = (): void => {
+      // A project load can rebuild the canvas frame; restore the image styles if so.
+      if (registry !== undefined && editor.Canvas.getDocument()?.getElementById("ow-asset-css") === null) injectAssetCss();
       const um = editor.UndoManager;
       setView((v) => ({
         ...v,
@@ -63,7 +87,9 @@ export function useGrapesEditor(container: React.RefObject<HTMLDivElement | null
     editor.on("update component:toggled component:update component:add component:remove component:styleUpdate undo redo device:select", sync);
     editor.on("load", sync);
     sync();
+    injectAssetCss();
     return () => {
+      offRegistry?.();
       editor.destroy();
       editorRef.current = null;
     };
@@ -79,7 +105,21 @@ export function useGrapesEditor(container: React.RefObject<HTMLDivElement | null
     return r.ok ? r.project : null;
   }, []);
 
-  return { view, say, snapshot };
+  /**
+   * Replace the whole page with another validated project (restore, reload the
+   * latest saved version). Undo history starts again from the new content.
+   */
+  const replaceProject = useCallback((project: ValidatedProject): void => {
+    const ed = editorRef.current;
+    if (ed === null) return;
+    ed.loadProjectData(structuredClone(project.data) as never);
+    ed.UndoManager.clear();
+    ed.clearDirtyCount();
+    ed.trigger("update");
+    setView((v) => ({ ...v, selected: undefined, canUndo: false, canRedo: false, changes: 0, version: v.version + 1 }));
+  }, []);
+
+  return { view, say, snapshot, replaceProject };
 }
 
 function toMsg(r: { ok: boolean; message: string }): EditorView["message"] {

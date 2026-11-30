@@ -11,7 +11,18 @@ import { deleteSelected, getPlainText, hasInlineFormatting, labelOf, moveSelecte
 
 type Say = (r: OpResult) => void;
 
-export function Inspector({ editor, selected, onResult }: { editor: Editor | null; selected: Component | undefined; version: number; onResult: Say }): ReactNode {
+/** Image actions supplied by the editor screen (storage stays outside the Inspector). */
+export interface ImageControls {
+  /** False when not connected to the local Holochain. */
+  enabled: boolean;
+  reason: string;
+  choose: (c: Component, file: File) => Promise<void>;
+  remove: (c: Component) => void;
+  /** True when the image's bytes are available in this editor. */
+  available: (sha: string) => boolean;
+}
+
+export function Inspector({ editor, selected, onResult, images }: { editor: Editor | null; selected: Component | undefined; version: number; onResult: Say; images?: ImageControls }): ReactNode {
   if (editor === null) return null;
   if (selected === undefined || selected === editor.getWrapper()) {
     return (
@@ -32,13 +43,13 @@ export function Inspector({ editor, selected, onResult }: { editor: Editor | nul
           <IconButton icon="trash" label="Delete (Delete key)" onClick={() => onResult(deleteSelected(editor))} disabled={t === "ow-column"} />
         </div>
       </div>
-      <ContentSection key={`c-${selected.cid}`} c={selected} onResult={onResult} />
+      <ContentSection key={`c-${selected.cid}`} c={selected} onResult={onResult} images={images} />
       <StyleSection key={`s-${selected.cid}`} c={selected} onResult={onResult} />
     </div>
   );
 }
 
-function ContentSection({ c, onResult }: { c: Component; onResult: Say }): ReactNode {
+function ContentSection({ c, onResult, images }: { c: Component; onResult: Say; images: ImageControls | undefined }): ReactNode {
   const t = typeOf(c);
   const [text, setText] = useState(() => getPlainText(c));
   const [href, setHref] = useState(() => String(c.getAttributes()["href"] ?? "#"));
@@ -110,7 +121,7 @@ function ContentSection({ c, onResult }: { c: Component; onResult: Say }): React
       ) : null}
       {t === "ow-image" ? (
         <>
-          <Notice tone="info">Image placeholder. Adding your own images arrives with saving (Milestone 3).</Notice>
+          <ImageFile c={c} images={images} />
           <Field label="Image description" hint="Describes the image for people using screen readers.">
             {({ id, describedBy }) => (
               <input id={id} className="ow-input" aria-describedby={describedBy} value={alt} maxLength={300} onChange={(e) => setAlt(e.target.value)} onBlur={() => {
@@ -305,5 +316,50 @@ function ColorStyle({ label, prop, style, apply }: { label: string; prop: string
         </div>
       )}
     </Field>
+  );
+}
+
+/** Choose, replace or remove the image file of an ow-image. */
+function ImageFile({ c, images }: { c: Component; images: ImageControls | undefined }): ReactNode {
+  const [busy, setBusy] = useState(false);
+  const sha = String(c.getAttributes()["data-asset"] ?? "");
+  const enabled = images?.enabled === true && !busy;
+  return (
+    <>
+      <Field label={sha === "" ? "Choose an image" : "Replace the image"} hint="PNG, JPEG, WebP or GIF, up to 1 MiB. Stored privately in your local Holochain; never fetched from the internet.">
+        {({ id, describedBy }) => (
+          <input
+            id={id}
+            type="file"
+            className="ow-input"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            aria-describedby={describedBy}
+            data-testid="image-file"
+            disabled={!enabled}
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              if (file === undefined || images === undefined) return;
+              setBusy(true);
+              void images.choose(c, file).finally(() => setBusy(false));
+            }}
+          />
+        )}
+      </Field>
+      {images?.enabled === true ? null : <p className="ow-panel__hint" data-testid="image-unavailable">{images?.reason ?? "Images are not available here."}</p>}
+      {busy ? <p className="ow-panel__hint" role="status">Checking and storing the image…</p> : null}
+      {sha !== "" ? (
+        <div className="ow-inline">
+          <span className="ow-muted" data-testid="image-state">
+            {images?.available(sha) === true ? "Image stored in your local Holochain." : "Image not loaded in this window."}
+          </span>
+          <Button size="sm" variant="ghost" icon="trash" data-testid="image-remove" onClick={() => images?.remove(c)}>
+            Remove image
+          </Button>
+        </div>
+      ) : (
+        <Notice tone="info">No image chosen yet. The box shows its description until you choose one.</Notice>
+      )}
+    </>
   );
 }

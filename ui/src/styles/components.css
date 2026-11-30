@@ -150,6 +150,11 @@
   color: var(--ow-color-warning);
   border: var(--ow-border-width) solid var(--ow-color-warning);
 }
+.ow-badge--saved {
+  background: var(--ow-color-success-soft);
+  color: var(--ow-color-success);
+  border: var(--ow-border-width) solid var(--ow-color-success);
+}
 .ow-badge--dev {
   background: var(--ow-color-info-soft);
   color: var(--ow-color-info);

@@ -10,6 +10,8 @@ import { defineConfig } from "@playwright/test";
  * - editor:   UI against `vite preview` (same CSP/security headers as the
  *             launcher; no launcher API, so Holochain shows as unavailable).
  * - launcher: real development launcher + real conductor (spawned by the spec).
+ * - persistence: Milestone 3 save/reopen/restore/images/concurrency/restart,
+ *                also run inside the network namespace (no external network).
  */
 const PREVIEW_PORT = Number(process.env["OPENWEB_PREVIEW_PORT"] ?? 41731);
 
@@ -32,6 +34,8 @@ export default defineConfig({
   projects: [
     { name: "editor", testMatch: /(app|editor|security)\.spec\.ts/, use: { baseURL: `http://127.0.0.1:${PREVIEW_PORT}` } },
     { name: "launcher", testMatch: /launcher\.spec\.ts/, workers: 1 } as never,
+    // Milestone 3: private persistence through the real launcher and conductor.
+    { name: "persistence", testMatch: /persistence\.spec\.ts/, workers: 1, timeout: 240_000 } as never,
   ],
   webServer: {
     command: `npx vite preview --port ${PREVIEW_PORT} --strictPort`,

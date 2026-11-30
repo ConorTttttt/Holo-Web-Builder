@@ -43,8 +43,10 @@ export class LauncherProcess {
     return `.dev/t/${randomBytes(3).toString("hex")}`;
   }
 
-  static async start(stateDir: string): Promise<LauncherProcess> {
-    const child = spawn("node", ["scripts/launcher/main.ts", "--state-dir", stateDir], { cwd: ROOT, stdio: ["pipe", "pipe", "pipe"] });
+  /** `port`: reuse the same origin across launcher restarts (so a page can reconnect in place). */
+  static async start(stateDir: string, port?: number): Promise<LauncherProcess> {
+    const args = ["scripts/launcher/main.ts", "--state-dir", stateDir, ...(port === undefined ? [] : ["--port", String(port)])];
+    const child = spawn("node", args, { cwd: ROOT, stdio: ["pipe", "pipe", "pipe"] });
     const p = new LauncherProcess(child, path.join(ROOT, stateDir));
     const listening = await p.waitFor(/^LAUNCHER_LISTENING /, 30_000);
     p.origin = listening.split(" ")[1] ?? "";

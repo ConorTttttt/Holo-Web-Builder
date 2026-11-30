@@ -77,6 +77,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
 [data-ow="paragraph"] { margin: 0 0 16px; }
 [data-ow="image"] { display: flex; align-items: center; justify-content: center; min-height: 160px; background: #e8ecef; border-radius: 8px; color: #5b636b; font-size: 14px; margin: 0 0 16px; }
 [data-ow="image"]::after { content: attr(aria-label); }
+[data-ow="image"][data-asset] { background-color: #e8ecef; }
 [data-ow="button"] { display: inline-block; padding: 10px 20px; border-radius: 6px; background: #0f5f63; color: #ffffff; text-decoration: none; font-weight: 600; margin: 0 0 16px; }
 [data-ow="columns"] { display: flex; gap: 24px; min-height: 48px; }
 [data-ow="column"] { flex: 1 1 0; min-width: 0; min-height: 48px; }

@@ -18,7 +18,9 @@ export const CSP_DIRECTIVES: Readonly<Record<string, string>> = {
   "default-src": "'none'",
   "script-src": "'self'",
   "style-src": "'self' 'unsafe-inline'",
-  "img-src": "'self' data:",
+  // blob: = object URLs this app creates from verified, privately stored image
+  // bytes (Milestone 3). Remote images remain blocked.
+  "img-src": "'self' data: blob:",
   "font-src": "'self'",
   "connect-src": "'self'",
   "frame-src": "'self'",

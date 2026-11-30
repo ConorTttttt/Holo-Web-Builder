@@ -75,6 +75,34 @@ export async function probeLauncher(): Promise<boolean> {
 export const getStatus = (): Promise<Result<LauncherStatus>> => post<LauncherStatus>(API_PATHS.status, {}, true);
 export const pingHolochain = (): Promise<Result<PingResult>> => post<PingResult>(API_PATHS.ping, {}, true);
 
+type PersistencePath = Exclude<(typeof API_PATHS)[keyof typeof API_PATHS], typeof API_PATHS.session | typeof API_PATHS.sessionEnd | typeof API_PATHS.status | typeof API_PATHS.ping>;
+
+/** Authenticated call to one of the launcher's typed persistence endpoints. */
+export const persistenceCall = <T>(path: PersistencePath, body: unknown): Promise<Result<T>> => post<T>(path, body, true);
+
+/**
+ * Reconnect from a launch link pasted into the app (no page reload, so unsaved
+ * editor changes are kept). Accepts the full link printed by the launcher for
+ * THIS origin, or just its secret.
+ */
+export async function reconnectWithLaunchLink(text: string): Promise<Result<null>> {
+  const t = text.trim();
+  let secret: string | undefined;
+  if (TOKEN_PATTERN.test(t)) secret = t;
+  else {
+    try {
+      const u = new URL(t);
+      const m = /^#launch=([A-Za-z0-9_-]{43})$/.exec(u.hash);
+      if (u.origin === window.location.origin && m?.[1] !== undefined) secret = m[1];
+    } catch {
+      secret = undefined;
+    }
+  }
+  if (secret === undefined) return { ok: false, error: appError("LAUNCH_LINK_INVALID") };
+  sessionToken = null;
+  return establishSession(secret);
+}
+
 export async function endSession(): Promise<void> {
   if (sessionToken !== null) await post<null>(API_PATHS.sessionEnd, {}, true);
   sessionToken = null;

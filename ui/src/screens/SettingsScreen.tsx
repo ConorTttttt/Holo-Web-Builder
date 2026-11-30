@@ -43,7 +43,9 @@ export function SettingsScreen({ connection, navigate }: { connection: Connectio
             <dt>Permitted actions</dt>
             <dd className="ow-mono">{s ? s.allowedFunctions.join(", ") : "—"}</dd>
             <dt>Saving websites</dt>
-            <dd>{AVAILABILITY.saveToHolochain.reason}</dd>
+            <dd data-testid="persistence-info">{s ? "Privately on your own Holochain source chain, on this computer. Other people cannot read your drafts or images." : "—"}</dd>
+            <dt>Data format (DNA)</dt>
+            <dd className="ow-mono">{s?.dnaHash ?? "—"}</dd>
           </dl>
           <div className="ow-settings__actions">
             <Button
@@ -77,11 +79,11 @@ export function SettingsScreen({ connection, navigate }: { connection: Connectio
 
         <section className="ow-card ow-settings" aria-labelledby="about-heading">
           <h2 id="about-heading">About this build</h2>
-          <p>OpenWeb Studio development preview (Milestone 2: visual editor foundation). Working name. Not for production use.</p>
+          <p>OpenWeb Studio development preview (Milestone 3: private saving in Holochain). Working name. Not for production use.</p>
           <ul className="ow-muted">
             <li>{AVAILABILITY.exportWebsite.reason}</li>
             <li>{AVAILABILITY.publish.reason}</li>
-            <li>{AVAILABILITY.images.reason}</li>
+            <li>{AVAILABILITY.exportBackup.reason}</li>
           </ul>
         </section>
       </main>

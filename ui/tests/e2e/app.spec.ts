@@ -24,7 +24,9 @@ test.describe("application shell", () => {
     await page.getByRole("button", { name: "Get started" }).click();
     await expect(page.getByRole("heading", { name: "Your websites" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Websites" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByTestId("saved-websites-empty")).toContainText("Saving websites to your local Holochain arrives in Milestone 3");
+    // M3: saved websites come from Holochain; without a connection nothing is listed (never fabricated).
+    await expect(page.getByTestId("saved-websites-unavailable")).toContainText("Not connected to your local Holochain.");
+    await expect(page.getByTestId("site-card")).toHaveCount(0);
     await expect(page.getByTestId("no-temporary-workspaces")).toBeVisible();
     await page.getByRole("link", { name: "Settings" }).click();
     await expect(page).toHaveURL(/\/settings$/);
@@ -36,19 +38,20 @@ test.describe("application shell", () => {
     await page.goto("/websites");
     await page.getByRole("button", { name: "Create website" }).click();
     const dialog = page.getByRole("dialog", { name: "Create a website" });
-    await expect(dialog.getByText("This website will not be saved.")).toBeVisible();
+    await expect(dialog.getByText("Not connected to your local Holochain.")).toBeVisible();
     await dialog.getByLabel("Website name").fill("Garden club");
     await dialog.getByTestId("create-confirm").click();
     await expect(page).toHaveURL(/\/editor\/tmp-[0-9a-f]{8}$/);
     await expect(page.getByTestId("storage-badge")).toHaveText("Temporary · not saved");
-    await expect(page.getByTestId("persistence-status")).toHaveText("Storage: temporary workspace in this tab (not saved to Holochain)");
+    await expect(page.getByTestId("persistence-status")).toHaveText("Storage: not saved yet (only in this window)");
     await expect(canvas(page).getByText("Welcome to my website")).toBeVisible();
     // Back on the dashboard, it is listed as temporary, never as saved.
     await page.getByRole("button", { name: "Back to your websites" }).click();
     const card = page.getByTestId("workspace-card");
     await expect(card).toContainText("Garden club");
     await expect(card).toContainText("Temporary");
-    await expect(page.getByTestId("saved-websites-empty")).toBeVisible();
+    await expect(page.getByTestId("saved-websites-unavailable")).toBeVisible();
+    await expect(page.getByTestId("site-card")).toHaveCount(0);
   });
 
   test("no screen ever claims the project was saved to Holochain", async ({ page }) => {
@@ -57,10 +60,11 @@ test.describe("application shell", () => {
     // aria-disabled (not disabled) keeps it focusable so keyboard users can learn why.
     await page.getByTestId("save-holochain").focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByTestId("status-message")).toHaveText("Not available yet. Saving websites to your local Holochain arrives in Milestone 3.");
+    // M3: saving exists, but without a Holochain connection it cannot happen, and the app says so.
+    await expect(page.getByTestId("status-message")).toHaveText("Connect to your local Holochain to save. Your changes stay in this window until then.");
     await expect(page.getByTestId("save-holochain")).toHaveAttribute("aria-disabled", "true");
-    await expect(page.getByText(/(?<!not )saved to holochain/i)).toHaveCount(0);
-    await expect(page.getByText(/not saved to Holochain/)).toBeVisible();
+    await expect(page.getByText(/saved (to|in) your local Holochain/i)).toHaveCount(0);
+    await expect(page.getByTestId("storage-badge")).toHaveText("Temporary · not saved");
     await expect(page.getByTestId("changes-status")).toHaveText(/Unsaved changes/);
   });
 

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppError } from "../../../shared/app-errors";
 import type { LauncherStatus, PingResult } from "../../../shared/launcher-api";
 import { appError } from "../../../shared/app-errors";
-import { endSession, establishSession, getStatus, hasSession, pingHolochain, probeLauncher, takeLaunchSecretFromUrl } from "./client";
+import { endSession, establishSession, getStatus, hasSession, pingHolochain, probeLauncher, reconnectWithLaunchLink, takeLaunchSecretFromUrl } from "./client";
 
 export type ConnectionPhase =
   | "checking"
@@ -24,6 +24,8 @@ export interface Connection {
   ping: () => Promise<void>;
   disconnect: () => Promise<void>;
   refresh: () => Promise<void>;
+  /** Connect again from a pasted launch link without reloading (keeps unsaved edits). */
+  reconnect: (launchLink: string) => Promise<AppError | null>;
 }
 
 const POLL_MS = 10_000;
@@ -101,7 +103,21 @@ export function useConnection(): Connection {
     setPhase("ended");
   }, []);
 
-  return { phase, status, error, lastPing, ping, disconnect, refresh };
+  const reconnect = useCallback(
+    async (launchLink: string): Promise<AppError | null> => {
+      const r = await reconnectWithLaunchLink(launchLink);
+      if (!r.ok) {
+        setError(r.error);
+        return r.error;
+      }
+      setError(null);
+      await refresh();
+      return null;
+    },
+    [refresh],
+  );
+
+  return { phase, status, error, lastPing, ping, disconnect, refresh, reconnect };
 }
 
 export function connectionLabel(phase: ConnectionPhase): { tone: "success" | "warning" | "danger" | "neutral"; text: string } {
