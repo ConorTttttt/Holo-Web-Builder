@@ -527,7 +527,7 @@ be" is skipped on the host run; it runs (and passes) in the namespace run.
 | `a2f24e2` | UI: Holochain adapters, SaveController, dashboard, editor save/images/history/reconnect; Playwright persistence suite; M2 test updates |
 | `6f8b9dc` | Tests: real-adapter contract, database transition, screenshots script, reproducibility check, `verify-m3.sh`; accurate privacy wording |
 | `e71c367` | Perf: storage measured as cell database against committed payload |
-| (next) | Docs: this report, schema, architecture, ADR 0011, transition, private data, inventory, README, CLAUDE.md, screenshots |
+| `9235471` | Docs: this report, schema, architecture, ADR 0011, transition, private data, inventory, README, CLAUDE.md, screenshots |
 
 Only `7476c70` changes the DNA hash. The hash was re-verified after every later commit
 (it is step 02 of the verification run) and is unchanged since then.
