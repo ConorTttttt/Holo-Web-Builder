@@ -1,0 +1,17 @@
+manifest_version: '0'
+name: site_builder
+integrity:
+  network_seed: null
+  properties: null
+  zomes:
+  - name: site_builder_integrity
+    hash: null
+    path: ../../../target/wasm32-unknown-unknown/release/site_builder_integrity.wasm
+    dependencies: null
+coordinator:
+  zomes:
+  - name: site_builder
+    hash: null
+    path: ../../../target/wasm32-unknown-unknown/release/site_builder.wasm
+    dependencies:
+    - name: site_builder_integrity

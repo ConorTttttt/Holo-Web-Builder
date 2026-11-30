@@ -1,0 +1,7 @@
+---
+manifest_version: "0"
+name: openweb_studio
+ui:
+  path: ~
+happ:
+  path: "./openweb_studio.happ"
