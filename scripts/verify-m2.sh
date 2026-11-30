@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Milestone 2 full verification. Run inside the pinned dev shell:
+#   nix develop -c bash scripts/verify-m2.sh
+# Each step's output goes to .dev/logs/verify-m2/<step>.log; a summary line per
+# step (exit code, wall time, peak RSS) goes to summary.tsv. Memory and disk are
+# sampled every 5 s to resources.log. Starts and stops only project processes.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-6}"
+OUT=.dev/logs/verify-m2
+rm -rf "$OUT" && mkdir -p "$OUT"
+printf 'step\texit\twall_s\tpeak_rss_mb\n' > "$OUT/summary.tsv"
+
+( while true; do printf '%s mem_avail_mb=%s disk_avail_gb=%s\n' "$(date +%T)" \
+    "$(free -m | awk '/^Mem:/{print $7}')" "$(df -BG --output=avail . | tail -1 | tr -d ' G')"; sleep 5; done ) > "$OUT/resources.log" &
+SAMPLER=$!
+trap 'kill $SAMPLER 2>/dev/null' EXIT
+
+step() {
+  local name=$1; shift
+  local start=$SECONDS
+  /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.log" 2>&1
+  local code=$?
+  local rss=$(awk -F': ' '/Maximum resident/{printf "%.0f", $2/1024}' "$OUT/$name.time")
+  printf '%s\t%s\t%s\t%s\n' "$name" "$code" "$((SECONDS - start))" "$rss" | tee -a "$OUT/summary.tsv"
+}
+
+NETNS=(unshare --user --map-root-user --net bash -c)
+
+step 01-build-happ          npm run build:happ
+step 02-dna-hash            hc dna hash dnas/site_builder/workdir/site_builder.dna
+step 03-sweettest           npm test
+step 04-typecheck           npm run typecheck
+step 05-cargo-fmt           cargo fmt --all -- --check
+step 06-clippy-wasm         npm run lint:zomes
+step 07-unit-vitest         npm run test:unit
+step 08-ui-build            npm run build:ui
+step 09-e2e-playwright      bash -c 'cd ui && npx playwright test'
+for i in 1 2 3; do step "10-smoke-host-$i"  node scripts/m1-smoke.ts; done
+for i in 1 2 3; do step "11-smoke-netns-$i" "${NETNS[@]}" 'ip link set lo up && node scripts/m1-smoke.ts'; done
+step 12-auth-regression-host  node scripts/auth-regression.ts 10
+step 13-auth-regression-netns "${NETNS[@]}" 'ip link set lo up && node scripts/auth-regression.ts 10'
+# Chrome refuses to run as (namespace) root with its sandbox on, so drop back to the
+# real uid in a nested user namespace after bringing loopback up.
+step 14-e2e-launcher-netns    "${NETNS[@]}" "ip link set lo up && unshare --user --map-user=$(id -u) --map-group=$(id -g) bash -c 'cd ui && npx playwright test --project=launcher'"
+step 15-npm-audit             npm audit --omit=optional
+echo "done; see $OUT"

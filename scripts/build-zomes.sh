@@ -23,4 +23,7 @@ CARGO_ENCODED_RUSTFLAGS="$(IFS="$sep"; printf '%s' "${flags[*]}")"
 export CARGO_ENCODED_RUSTFLAGS
 unset RUSTFLAGS
 
-exec cargo build --release --target wasm32-unknown-unknown "$@"
+# ZOME_CARGO_SUBCOMMAND=clippy lints with exactly the same flags (getrandom needs the cfg).
+cmd="${ZOME_CARGO_SUBCOMMAND:-build}"
+case "$cmd" in build | clippy) ;; *) echo "unsupported ZOME_CARGO_SUBCOMMAND: $cmd" >&2; exit 2 ;; esac
+exec cargo "$cmd" --release --target wasm32-unknown-unknown "$@"
