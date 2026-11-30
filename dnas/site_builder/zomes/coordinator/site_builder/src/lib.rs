@@ -1,5 +1,8 @@
 use hdk::prelude::*;
+#[allow(unused_imports)]
 use site_builder_integrity::*;
+
+pub mod runtime;
 
 // Called the first time a zome call is made to the cell containing this zome
 #[hdk_extern]
