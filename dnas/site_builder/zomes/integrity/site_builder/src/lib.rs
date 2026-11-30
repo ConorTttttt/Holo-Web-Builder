@@ -16,6 +16,29 @@ pub fn validate_agent_joining(
     Ok(ValidateCallbackResult::Valid)
 }
 
+/// OpenWeb Studio (Milestone 1): the only permitted delete is an author deleting
+/// their *own* capability grant. This is how scoped development-session signing
+/// grants are revoked (`revokeZomeCallCapability` commits a `Delete`).
+///
+/// Uses only public action metadata of the deleted action (author, entry type)
+/// via `must_get_action`; it never needs private entry content, so any validator
+/// can evaluate it deterministically.
+pub fn validate_delete(action: &TypedAction<DeleteData>) -> ExternResult<ValidateCallbackResult> {
+    let original = must_get_action(action.data.deletes_address.clone())?;
+    let original = original.action();
+    if original.author() != &action.header.author {
+        return Ok(ValidateCallbackResult::Invalid(
+            "Only the original author may delete a record".to_string(),
+        ));
+    }
+    match original.entry_type() {
+        Some(EntryType::CapGrant) => Ok(ValidateCallbackResult::Valid),
+        _ => Ok(ValidateCallbackResult::Invalid(
+            "Deletes are only permitted for the author's own capability grants".to_string(),
+        )),
+    }
+}
+
 // This is the unified validation callback for all entries and link types in this integrity zome
 // Below is a match template for all of the variants of `DHT Ops` and entry and link types
 //
@@ -56,9 +79,7 @@ pub fn validate(op: Op) -> ExternResult<ValidateCallbackResult> {
             )),
             _ => Ok(ValidateCallbackResult::Valid),
         },
-        FlatOp::Delete(OpDelete { action }) => Ok(ValidateCallbackResult::Invalid(
-            "There are no entry types in this integrity zome".to_string(),
-        )),
+        FlatOp::Delete(OpDelete { action }) => validate_delete(&action),
         FlatOp::Link(OpLink::CreateLink { link_type, action }) => {
             Ok(ValidateCallbackResult::Invalid(
                 "There are no link types in this integrity zome".to_string(),
@@ -90,9 +111,7 @@ pub fn validate(op: Op) -> ExternResult<ValidateCallbackResult> {
                 // Complementary validation to the `Delete` Op, in which the record itself is validated
                 // If you want to optimize performance, you can remove the validation for an entry type here and keep it in `Delete`
                 // Notice that doing so will cause `must_get_valid_record` for this record to return a valid record even if the `Delete` validation failed
-                OpRecord::DeleteEntry { action, .. } => Ok(ValidateCallbackResult::Invalid(
-                    "There are no entry types in this integrity zome".to_string(),
-                )),
+                OpRecord::DeleteEntry { action, .. } => validate_delete(&action),
                 // Complementary validation to the `Link(OpLink::CreateLink { .. })` Op, in which the record itself is validated
                 // If you want to optimize performance, you can remove the validation for a link type here and keep it in `Link`
                 // Notice that doing so will cause `must_get_valid_record` for this record to return a valid record even if the `Link` validation failed
