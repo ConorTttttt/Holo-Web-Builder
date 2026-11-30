@@ -11,6 +11,7 @@
     "test": "npm run build:happ && npm run test:sweettest",
     "test:sweettest": "cargo test -p site_builder_integrity -p site_builder -- --test-threads=1",
     "test:unit": "vitest run",
+    "test:contract": "npm run build:happ && npm run build:ui && vitest run --config vitest.contract.config.ts",
     "test:e2e": "npm run build:happ && npm run build:ui && cd ui && playwright test",
     "smoke:m1": "npm run build:happ && node scripts/m1-smoke.ts",
     "auth:regression": "npm run build:happ && node scripts/auth-regression.ts",

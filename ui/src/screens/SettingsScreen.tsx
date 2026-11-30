@@ -43,7 +43,7 @@ export function SettingsScreen({ connection, navigate }: { connection: Connectio
             <dt>Permitted actions</dt>
             <dd className="ow-mono">{s ? s.allowedFunctions.join(", ") : "—"}</dd>
             <dt>Saving websites</dt>
-            <dd data-testid="persistence-info">{s ? "Privately on your own Holochain source chain, on this computer. Other people cannot read your drafts or images." : "—"}</dd>
+            <dd data-testid="persistence-info">{s ? "Privately on your own Holochain source chain, on this computer. Network peers cannot read your drafts or images, but can see when you save and how much. Not encrypted on this computer's disk." : "—"}</dd>
             <dt>Data format (DNA)</dt>
             <dd className="ow-mono">{s?.dnaHash ?? "—"}</dd>
           </dl>

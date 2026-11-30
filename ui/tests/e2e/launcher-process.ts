@@ -45,15 +45,21 @@ export class LauncherProcess {
 
   /** `port`: reuse the same origin across launcher restarts (so a page can reconnect in place). */
   static async start(stateDir: string, port?: number): Promise<LauncherProcess> {
+    const { launcher, outcome } = await LauncherProcess.launch(stateDir, port);
+    if (!outcome.startsWith("CONDUCTOR_READY")) throw new Error(`conductor failed: ${outcome}`);
+    return launcher;
+  }
+
+  /** Start and report the outcome line (CONDUCTOR_READY or CONDUCTOR_FAILED <code>) without throwing. */
+  static async launch(stateDir: string, port?: number): Promise<{ launcher: LauncherProcess; outcome: string }> {
     const args = ["scripts/launcher/main.ts", "--state-dir", stateDir, ...(port === undefined ? [] : ["--port", String(port)])];
     const child = spawn("node", args, { cwd: ROOT, stdio: ["pipe", "pipe", "pipe"] });
     const p = new LauncherProcess(child, path.join(ROOT, stateDir));
     const listening = await p.waitFor(/^LAUNCHER_LISTENING /, 30_000);
     p.origin = listening.split(" ")[1] ?? "";
     p.port = Number(new URL(p.origin).port);
-    const ready = await p.waitFor(/^CONDUCTOR_(READY|FAILED)/, 150_000);
-    if (!ready.startsWith("CONDUCTOR_READY")) throw new Error(`conductor failed: ${ready}`);
-    return p;
+    const outcome = await p.waitFor(/^CONDUCTOR_(READY|FAILED)/, 150_000);
+    return { launcher: p, outcome };
   }
 
   waitFor(re: RegExp, timeoutMs: number, fromIndex = 0): Promise<string> {
