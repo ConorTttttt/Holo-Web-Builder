@@ -35,6 +35,12 @@ export const APP_ERROR_CODES = [
   "NOT_FOUND",
   "UNSUPPORTED",
   "INTERNAL",
+  // Milestone 3: persistence.
+  "STALE_REVISION",
+  "CONFLICT",
+  "SAVE_OUTCOME_UNKNOWN",
+  "UNSUPPORTED_MEDIA",
+  "DNA_MISMATCH",
 ] as const;
 export type AppErrorCode = (typeof APP_ERROR_CODES)[number];
 
@@ -77,6 +83,20 @@ export const ERROR_CATALOGUE: Readonly<Record<AppErrorCode, CatalogueEntry>> = {
   NOT_FOUND: { message: "The requested item could not be found.", retryable: false },
   UNSUPPORTED: { message: "This feature is not available yet.", retryable: false },
   INTERNAL: { message: "Something went wrong. No details were recorded that could expose private data.", retryable: true },
+  STALE_REVISION: {
+    message: "This website was saved from somewhere else after you opened it. Your changes are still here and have not been saved.",
+    retryable: false,
+  },
+  CONFLICT: { message: "Another change was being saved at the same moment. Nothing was saved. Try again.", retryable: true },
+  SAVE_OUTCOME_UNKNOWN: {
+    message: "OpenWeb Studio could not confirm whether the save finished. Your changes are still here; saving again will check first.",
+    retryable: true,
+  },
+  UNSUPPORTED_MEDIA: { message: "This file is not a supported image. Use a PNG, JPEG, WebP or GIF image up to 1 MiB.", retryable: false },
+  DNA_MISMATCH: {
+    message: "The local data folder belongs to a different version of the application data format. Nothing was changed.",
+    retryable: false,
+  },
 };
 
 /** Operations that may appear in diagnostics (allowlist). */
@@ -95,6 +115,19 @@ export const OPERATIONS = [
   "project.validate",
   "project.load",
   "project.export_json",
+  // Milestone 3: persistence (launcher endpoints and zome calls).
+  "zome.create_site",
+  "zome.list_sites",
+  "zome.get_site",
+  "zome.list_revisions",
+  "zome.load_revision",
+  "zome.save_revision",
+  "zome.restore_revision",
+  "zome.put_asset",
+  "zome.get_asset",
+  "project.save",
+  "asset.put",
+  "asset.get",
 ] as const;
 export type Operation = (typeof OPERATIONS)[number];
 
@@ -235,7 +268,15 @@ export function classifyError(e: unknown, operation: Operation): AppError {
     return appError("CAPABILITY_REJECTED", diag);
   }
   if (name === "zome_call_authentication_failed") return appError("AUTH_REJECTED", diag);
+  // Guest error prefixes from our coordinator (docs/schema.md). Only the code is
+  // taken from the message; its text is never copied.
+  if (/\bSTALE:/.test(msg)) return appError("STALE_REVISION", diag);
+  if (/\bUNSUPPORTED_MEDIA:/.test(msg)) return appError("UNSUPPORTED_MEDIA", diag);
+  if (/\bNOT_FOUND:/.test(msg)) return appError("NOT_FOUND", diag);
+  // Strict chain-top ordering: a concurrent write moved the chain head; nothing was written.
+  if (/HeadMoved/.test(msg)) return appError("CONFLICT", diag);
   if (/\bOVERSIZED\b/.test(msg)) return appError("OVERSIZED", diag);
+  if (/InvalidCommit|ValidationOutcome|\bInvalid\(/.test(msg)) return appError("VALIDATION_FAILED", diag);
   if (/\bINVALID\b/.test(msg) && name === "ribosome_error") return appError("INVALID_INPUT", diag);
   if (/time(d)?[ -]?out/i.test(msg) || name === "AbortError") return appError("TIMEOUT", diag);
   if (httpStatus === 400 || httpStatus === 403) return appError("ORIGIN_REJECTED", diag);

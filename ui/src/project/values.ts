@@ -3,7 +3,7 @@
  * attributes and CSS values. Each is an allowlist (accept known-good shapes),
  * not a filter of known-bad ones.
  */
-import { FONT_STACKS, LIMITS, STYLE_PROPS, type ValueKind } from "./schema";
+import { FONT_STACKS, LIMITS, STYLE_PROPS, type ValueKind } from "./schema.ts";
 
 /** Build a RegExp character class from code-point ranges (keeps this source ASCII-only). */
 function charClass(ranges: ReadonlyArray<readonly [number, number]>): RegExp {

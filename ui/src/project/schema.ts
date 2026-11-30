@@ -81,7 +81,7 @@ export const LABELS: Readonly<Record<OwType | "wrapper", string>> = {
   "ow-container": "Container",
   "ow-heading": "Heading",
   "ow-paragraph": "Paragraph",
-  "ow-image": "Image placeholder",
+  "ow-image": "Image",
   "ow-button": "Button",
   "ow-columns": "Columns",
   "ow-column": "Column",
@@ -93,13 +93,14 @@ export const LABELS: Readonly<Record<OwType | "wrapper", string>> = {
  * Attributes allowed per type, besides `id` (style anchor) and `data-ow` (must
  * equal the type). Values are validated by kind.
  */
-export type AttrKind = "url" | "text" | "role-img";
+export type AttrKind = "url" | "text" | "role-img" | "asset-ref";
 export const ALLOWED_ATTRS: Readonly<Record<OwType, Readonly<Record<string, AttrKind>>>> = {
   "ow-section": {},
   "ow-container": {},
   "ow-heading": {},
   "ow-paragraph": {},
-  "ow-image": { role: "role-img", "aria-label": "text" },
+  // `data-asset`: SHA-256 hex of a stored image (Milestone 3). Bytes never live in project JSON.
+  "ow-image": { role: "role-img", "aria-label": "text", "data-asset": "asset-ref" },
   "ow-button": { href: "url" },
   "ow-columns": {},
   "ow-column": {},

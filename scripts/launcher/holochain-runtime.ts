@@ -25,7 +25,7 @@ import {
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { classifyError, formatForLog, type AppError } from "../../shared/app-errors.ts";
+import { appError, classifyError, formatForLog, type AppError, type Operation, type Result } from "../../shared/app-errors.ts";
 import type { ConductorState, PingResult } from "../../shared/launcher-api.ts";
 import {
   LOOPBACK,
@@ -46,11 +46,38 @@ const ZOME = "site_builder";
 const ADMIN_ORIGIN = "openweb-dev-launcher";
 const APP_ORIGIN = "openweb-dev-launcher-app";
 export const GRANT_TAG = "openweb-dev-launcher-session";
-/** Minimum capability for Milestone 2: only the read-only ping. */
-export const ALLOWED_FUNCTIONS: ReadonlyArray<readonly [string, string]> = [[ZOME, "ping"]];
+/**
+ * The ONLY zome functions the session capability allows (Listed grant). Each
+ * has exactly one typed launcher endpoint (scripts/launcher/persistence.ts);
+ * there is no generic zome-call path from HTTP.
+ */
+export const ZOME_FUNCTIONS = [
+  "ping",
+  "create_site",
+  "list_sites",
+  "get_site",
+  "list_revisions",
+  "load_revision",
+  "save_revision",
+  "restore_revision",
+  "put_asset",
+  "get_asset",
+] as const;
+export type ZomeFn = (typeof ZOME_FUNCTIONS)[number];
+export const ALLOWED_FUNCTIONS: ReadonlyArray<readonly [string, string]> = ZOME_FUNCTIONS.map((f) => [ZOME, f] as const);
 
 interface PersistentState {
   networkSeed: string;
+  /** DNA this data directory was created for (Milestone 3+). */
+  dnaHash: string;
+}
+
+/** Raised before any change is made when a data directory belongs to another DNA. */
+export class DnaMismatchError extends Error {
+  constructor() {
+    super("DNA_MISMATCH");
+    this.name = "DnaMismatchError";
+  }
 }
 
 interface PidRecord {
@@ -86,10 +113,12 @@ export class HolochainRuntime {
   private cellId: CellId | null = null;
   private grantHash: ActionHash | null = null;
   private agent: AgentPubKey | null = null;
+  readonly dnaHash: string;
 
-  constructor(opts: { dir: string; happ: string; log: Logger }) {
+  constructor(opts: { dir: string; happ: string; dnaHash: string; log: Logger }) {
     this.dir = opts.dir;
     this.happ = opts.happ;
+    this.dnaHash = opts.dnaHash;
     this.log = opts.log;
   }
 
@@ -158,13 +187,21 @@ export class HolochainRuntime {
     return readFileSync(p, "utf8").trim();
   }
 
+  /**
+   * Network seed and DNA binding of this data directory. A directory created for
+   * another DNA (or by Milestone 2, which recorded no DNA) is refused, never reset:
+   * the old data stays exactly as it was (docs/database-transition.md).
+   */
   private persistentState(): PersistentState {
     const p = path.join(this.dir, "state.json");
     if (existsSync(p)) {
       const s = JSON.parse(readFileSync(p, "utf8")) as Partial<PersistentState>;
-      if (typeof s.networkSeed === "string" && /^openweb-dev-[0-9a-f]{32}$/.test(s.networkSeed)) return { networkSeed: s.networkSeed };
+      if (s.dnaHash !== this.dnaHash) throw new DnaMismatchError();
+      if (typeof s.networkSeed === "string" && /^openweb-dev-[0-9a-f]{32}$/.test(s.networkSeed)) return { networkSeed: s.networkSeed, dnaHash: s.dnaHash };
+      throw new Error("state.json is malformed");
     }
-    const s: PersistentState = { networkSeed: `openweb-dev-${randomBytes(16).toString("hex")}` };
+    if (existsSync(path.join(this.dir, "c"))) throw new DnaMismatchError(); // conductor data without a recorded DNA
+    const s: PersistentState = { networkSeed: `openweb-dev-${randomBytes(16).toString("hex")}`, dnaHash: this.dnaHash };
     writeFileSync(p, JSON.stringify(s, null, 2) + "\n", { mode: 0o600 });
     return s;
   }
@@ -173,7 +210,7 @@ export class HolochainRuntime {
     this.state = "starting";
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     await this.reapStaleProcesses();
-    const { networkSeed } = this.persistentState();
+    const { networkSeed } = this.persistentState(); // throws DnaMismatchError before anything starts
 
     const bootstrapPort = await freePort();
     this.bootstrap = startBootstrap(this.dir, bootstrapPort, await freePort());
@@ -205,6 +242,8 @@ export class HolochainRuntime {
     const info = (await this.admin.listApps({})).find((a) => a.installed_app_id === APP_ID);
     const cell = info?.cell_info[ROLE]?.[0];
     if (cell === undefined || cell.type !== "provisioned") throw new Error("provisioned cell not found");
+    // (The cell's DNA hash includes this directory's network seed, so it differs
+    // from the bundle hash by design; state.json binds the directory to the bundle.)
     this.cellId = cell.value.cell_id;
     this.agent = info?.agent_pub_key ?? null;
 
@@ -269,6 +308,28 @@ export class HolochainRuntime {
       const error = classifyError(e, "zome.ping");
       this.log(`ping failed: ${formatForLog(error)}`);
       return { ok: false, error };
+    }
+  }
+
+  /**
+   * Call one allowlisted zome function. `fn` is a closed union: HTTP handlers
+   * pass literals, never request data. Errors are classified; raw text is never
+   * returned or logged.
+   */
+  async call<T>(fn: ZomeFn, payload: unknown, operation: Operation, timeoutMs = 30_000): Promise<Result<T>> {
+    if (!ZOME_FUNCTIONS.includes(fn)) return { ok: false, error: appError("CAPABILITY_REJECTED", { operation }) };
+    if (this.state === "starting") return { ok: false, error: appError("CONDUCTOR_STARTING", { operation }) };
+    if (this.state !== "running" || this.app === null) return { ok: false, error: appError("CONDUCTOR_UNAVAILABLE", { operation }) };
+    try {
+      const value = (await this.app.callZome({ role_name: ROLE, zome_name: ZOME, fn_name: fn, payload }, timeoutMs)) as T;
+      return { ok: true, value };
+    } catch (e) {
+      const error = classifyError(e, operation);
+      // A dead conductor process is reported as unavailable, not as a network blip.
+      // (this.state may have changed while awaiting: the process can exit mid-call.)
+      const out = (this.state as ConductorState) === "failed" && (error.code === "NETWORK" || error.code === "TIMEOUT") ? appError("CONDUCTOR_UNAVAILABLE", { operation }) : error;
+      this.log(`${fn} failed: ${formatForLog(out)}`);
+      return { ok: false, error: out };
     }
   }
 

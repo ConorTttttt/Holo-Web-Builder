@@ -8,7 +8,8 @@
  * unexpected keys cannot survive. GrapesJS parser options are a second layer,
  * never the boundary (docs/security/project-validation.md).
  */
-import { appError, type AppError } from "../../../shared/app-errors";
+import { appError, type AppError } from "../../../shared/app-errors.ts";
+import { DIGEST_HEX } from "../../../shared/image-sniff.ts";
 import {
   ALLOWED_ATTRS,
   ALLOWED_CHILDREN,
@@ -21,8 +22,8 @@ import {
   TEXT_TYPES,
   isContainerType,
   type OwType,
-} from "./schema";
-import { checkLinkUrl, checkPlainText, checkStyleProperty } from "./values";
+} from "./schema.ts";
+import { checkLinkUrl, checkPlainText, checkStyleProperty } from "./values.ts";
 
 export type IssueCode =
   | "TOO_LARGE"
@@ -80,7 +81,7 @@ declare const validatedBrand: unique symbol;
 export type ValidatedProject = { readonly [validatedBrand]: true; readonly data: Readonly<Record<string, unknown>> };
 
 export type ValidationResult =
-  | { ok: true; project: ValidatedProject; stats: { components: number; styleRules: number; bytes: number } }
+  | { ok: true; project: ValidatedProject; stats: { components: number; styleRules: number; bytes: number }; assetRefs: readonly string[] }
   | { ok: false; error: AppError; issues: ValidationIssue[] };
 
 const MAX_ISSUES = 25;
@@ -97,6 +98,7 @@ class Walker {
   issues: ValidationIssue[] = [];
   components = 0;
   ids = new Set<string>();
+  assetRefs = new Set<string>();
   stopped = false;
 
   issue(path: string, code: IssueCode): void {
@@ -239,6 +241,12 @@ class Walker {
       } else if (kind === "role-img") {
         if (val === "img") out[k] = val;
         else this.issue(p, "BAD_ATTRIBUTE_VALUE");
+      } else if (kind === "asset-ref") {
+        // A reference to a stored image by SHA-256 digest; never a URL or bytes.
+        if (DIGEST_HEX.test(val)) {
+          out[k] = val;
+          this.assetRefs.add(val);
+        } else this.issue(p, "BAD_ATTRIBUTE_VALUE");
       }
     }
     return out;
@@ -431,7 +439,7 @@ export function validateProject(input: unknown, knownBytes?: number): Validation
 
   if (w.issues.length > 0 || wrapper === null || pageOut === null) return fail(w.issues.length > 0 ? w.issues : [{ path: "project", code: "WRONG_SHAPE" }]);
   const data = { assets: [], styles, pages: [pageOut], symbols: [], dataSources: [] };
-  return { ok: true, project: { data } as unknown as ValidatedProject, stats: { components: w.components, styleRules: styles.length, bytes } };
+  return { ok: true, project: { data } as unknown as ValidatedProject, stats: { components: w.components, styleRules: styles.length, bytes }, assetRefs: [...w.assetRefs].sort() };
 }
 
 /** Parse and validate project JSON text from an untrusted source. */
@@ -449,6 +457,17 @@ export function parseProjectJson(text: string): ValidationResult {
 
 function fail(issues: ValidationIssue[]): ValidationResult {
   return { ok: false, error: appError("VALIDATION_FAILED", { operation: "project.validate" }), issues };
+}
+
+/** Image digests referenced by a validated project (sorted, unique). */
+export function assetRefsOf(project: ValidatedProject): string[] {
+  const r = validateProject(project.data);
+  return r.ok ? [...r.assetRefs] : [];
+}
+
+/** Canonical serialisation stored in a DraftRevision (the validator fixes key order). */
+export function serializeProject(project: ValidatedProject): string {
+  return JSON.stringify(project.data);
 }
 
 export { BLOCK_TYPES };

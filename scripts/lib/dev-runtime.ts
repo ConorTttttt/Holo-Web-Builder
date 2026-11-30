@@ -5,7 +5,7 @@
  * SECURITY: development use only. Never package this as the production desktop
  * security architecture (see docs/adr/0002-dev-launcher-not-hc-spin.md).
  */
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createWriteStream, mkdirSync, writeFileSync } from "node:fs";
 import { createServer, connect as tcpConnect } from "node:net";
@@ -266,4 +266,16 @@ export function startBootstrap(
     ["--listen", `${LOOPBACK}:${port}`, "--quic-bind-addr", `${LOOPBACK}:${quicPort}`],
     path.join(dir, "bootstrap.log"),
   );
+}
+
+/**
+ * DNA hash of a .dna bundle, computed by the pinned `hc` (refuses any other
+ * version: the global 0.7.0 must never be used, CLAUDE.md).
+ */
+export function dnaHashOf(dnaPath: string): string {
+  const version = execFileSync("hc", ["--version"], { encoding: "utf8" }).trim();
+  if (version !== "holochain_cli 0.7.1") throw new Error("hc 0.7.1 is required: run inside `nix develop`");
+  const hash = execFileSync("hc", ["dna", "hash", dnaPath], { encoding: "utf8" }).trim();
+  if (!/^uhC0k[A-Za-z0-9_-]{48}$/.test(hash)) throw new Error("unexpected `hc dna hash` output");
+  return hash;
 }

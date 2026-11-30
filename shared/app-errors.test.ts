@@ -133,3 +133,27 @@ describe("parseAppError (untrusted inbound JSON)", () => {
     expect(safeDiagnostics({ closeCode: 1.5 })).toBeUndefined();
   });
 });
+
+describe("Milestone 3 persistence error mapping", () => {
+  const ribosome = (message: string) => ({ name: "ribosome_error", message });
+  it.each([
+    ["Guest(\"STALE: expected parent is not the latest revision\")", "STALE_REVISION"],
+    ["Guest(\"NOT_FOUND: website not found on this agent's source chain\")", "NOT_FOUND"],
+    ["Guest(\"UNSUPPORTED_MEDIA: not a valid PNG, JPEG, WebP or GIF image\")", "UNSUPPORTED_MEDIA"],
+    ["Guest(\"OVERSIZED: project JSON exceeds 262144 bytes\")", "OVERSIZED"],
+    ["Guest(\"INVALID: name must be 1-120 characters\")", "INVALID_INPUT"],
+    ["SourceChainError(HeadMoved([...], [...], Some(ActionHash(uhCkk...)), ...))", "CONFLICT"],
+    ["WorkflowError(InvalidCommit(\"asset digest does not match\"))", "VALIDATION_FAILED"],
+  ])("%s → %s, with no raw text copied", (message, code) => {
+    const e = classifyError(ribosome(message), "zome.save_revision");
+    expect(e.code).toBe(code);
+    expect(JSON.stringify(e)).not.toMatch(/expected parent|source chain|HeadMoved|uhCkk|262144|digest/);
+  });
+  it("every new code has a plain-language catalogue message", () => {
+    for (const c of ["STALE_REVISION", "CONFLICT", "SAVE_OUTCOME_UNKNOWN", "UNSUPPORTED_MEDIA", "DNA_MISMATCH"] as const) {
+      expect(appError(c).message.length).toBeGreaterThan(20);
+    }
+    expect(appError("SAVE_OUTCOME_UNKNOWN").retryable).toBe(true);
+    expect(appError("STALE_REVISION").retryable).toBe(false);
+  });
+});

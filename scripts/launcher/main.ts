@@ -6,6 +6,8 @@
  * project-owned Holochain conductor with persistent data in .dev/launcher/.
  *
  * Usage: node scripts/launcher/main.ts [--port N] [--state-dir .dev/<dir>]
+ *   Default state dir: .dev/dna-<DNA hash prefix>/ (one directory per DNA, so a
+ *   DNA change never reuses or resets older data; docs/database-transition.md).
  *   Prints a single-use launch link (valid 120 s) to this terminal.
  *   Press Enter for a new link. Ctrl+C stops everything and revokes signing.
  *
@@ -20,26 +22,32 @@ import { appError, classifyError, formatForLog, type AppError } from "../../shar
 import { SECURITY_HEADERS } from "../../shared/csp.ts";
 import {
   API_PATHS,
-  MAX_API_BODY_BYTES,
   TOKEN_PATTERN,
+  maxBodyBytes,
   type ApiResponse,
   type LauncherStatus,
   type SessionResponse,
 } from "../../shared/launcher-api.ts";
-import { onShutdown } from "../lib/dev-runtime.ts";
+import { dnaHashOf, onShutdown } from "../lib/dev-runtime.ts";
 import { admit, bearerToken, launcherOrigin, resolveStatic } from "./http-guard.ts";
-import { ALLOWED_FUNCTIONS, HolochainRuntime } from "./holochain-runtime.ts";
+import { ALLOWED_FUNCTIONS, DnaMismatchError, HolochainRuntime } from "./holochain-runtime.ts";
+import { httpStatusFor, isPersistencePath, PERSISTENCE_HANDLERS } from "./persistence.ts";
 import { SESSION_IDLE_MS, SessionStore } from "./sessions.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const UI_DIST = path.join(ROOT, "ui", "dist");
 const HAPP = path.join(ROOT, "workdir", "openweb_studio.happ");
+const DNA = path.join(ROOT, "dnas", "site_builder", "workdir", "site_builder.dna");
 const DEV_DIR = path.join(ROOT, ".dev");
 
-/** --state-dir <dir>: must resolve inside .dev/ (tests use short, isolated dirs). */
-function parseStateDir(argv: string[]): string {
+/**
+ * --state-dir <dir>: must resolve inside .dev/ (tests use short, isolated dirs).
+ * Default: one directory per DNA. Milestone 2 used .dev/launcher for the old DNA;
+ * it is never opened, changed or deleted by this launcher.
+ */
+function parseStateDir(argv: string[], dnaHash: string): string {
   const i = argv.indexOf("--state-dir");
-  if (i === -1) return path.join(DEV_DIR, "launcher");
+  if (i === -1) return path.join(DEV_DIR, `dna-${dnaHash.slice(5, 17)}`);
   const dir = path.resolve(ROOT, argv[i + 1] ?? "");
   if (!dir.startsWith(DEV_DIR + path.sep)) throw new Error("--state-dir must be inside .dev/");
   return dir;
@@ -83,8 +91,9 @@ function snapshotDist(): Set<string> {
 
 async function main(): Promise<void> {
   if (!existsSync(path.join(UI_DIST, "index.html"))) throw new Error("ui/dist is missing: run `npm run build --workspace ui`");
-  if (!existsSync(HAPP)) throw new Error("workdir/openweb_studio.happ is missing: run `npm run build:happ`");
-  const STATE_DIR = parseStateDir(process.argv);
+  if (!existsSync(HAPP) || !existsSync(DNA)) throw new Error("workdir/openweb_studio.happ is missing: run `npm run build:happ`");
+  const dnaHash = dnaHashOf(DNA);
+  const STATE_DIR = parseStateDir(process.argv, dnaHash);
   mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
   const logFile = path.join(STATE_DIR, "launcher.log");
   /** Safe log: fixed phrases and formatForLog() output only. Never secrets or raw errors. */
@@ -96,7 +105,11 @@ async function main(): Promise<void> {
 
   const files = snapshotDist();
   const sessions = new SessionStore();
-  const runtime = new HolochainRuntime({ dir: STATE_DIR, happ: HAPP, log });
+  const runtime = new HolochainRuntime({ dir: STATE_DIR, happ: HAPP, dnaHash, log });
+  log(`application data format (DNA) ${dnaHash}; data directory ${path.relative(ROOT, STATE_DIR)}`);
+  if (existsSync(path.join(DEV_DIR, "launcher")) && path.join(DEV_DIR, "launcher") !== STATE_DIR) {
+    log("note: .dev/launcher holds Milestone 2 development data for the previous DNA; it is preserved and not used");
+  }
   let port = parsePort(process.argv);
 
   const headers = (extra: Record<string, string>): Record<string, string> => ({ ...SECURITY_HEADERS, "Cache-Control": "no-store", ...extra });
@@ -107,7 +120,7 @@ async function main(): Promise<void> {
   };
   const sendError = (res: ServerResponse, status: number, error: AppError): void => sendJson(res, status, { ok: false, error });
 
-  const readBody = (req: IncomingMessage): Promise<unknown> =>
+  const readBody = (req: IncomingMessage, limit: number): Promise<unknown> =>
     new Promise((resolve, reject) => {
       let size = 0;
       const chunks: Buffer[] = [];
@@ -115,7 +128,7 @@ async function main(): Promise<void> {
       req.on("data", (c: Buffer) => {
         if (tooBig) return; // discard the rest; the 413 is sent once, then the connection closes
         size += c.length;
-        if (size > MAX_API_BODY_BYTES) {
+        if (size > limit) {
           tooBig = true;
           chunks.length = 0;
           reject(new Error("OVERSIZED"));
@@ -138,13 +151,14 @@ async function main(): Promise<void> {
     network: "loopback-isolated",
     appInstalled: runtime.appInstalled,
     allowedFunctions: ALLOWED_FUNCTIONS.map(([z, f]) => `${z}.${f}`),
-    projectPersistence: "not-available",
+    projectPersistence: "holochain-private",
+    dnaHash,
   });
 
   async function handleApi(req: IncomingMessage, res: ServerResponse, urlPath: string): Promise<void> {
     let body: unknown;
     try {
-      body = await readBody(req);
+      body = await readBody(req, maxBodyBytes(urlPath));
     } catch (e) {
       const code = e instanceof Error && e.message === "OVERSIZED" ? "OVERSIZED" : "INVALID_INPUT";
       if (code === "OVERSIZED") res.setHeader("Connection", "close");
@@ -193,8 +207,17 @@ async function main(): Promise<void> {
         log("browser session ended by the UI");
         sendJson(res, 200, { ok: true, value: null });
         return;
-      default:
-        sendError(res, 404, appError("NOT_FOUND"));
+      default: {
+        // Persistence: a fixed table of typed endpoints, one zome function each.
+        const handler = isPersistencePath(urlPath) ? PERSISTENCE_HANDLERS[urlPath] : undefined;
+        if (handler === undefined) {
+          sendError(res, 404, appError("NOT_FOUND"));
+          return;
+        }
+        const r = await handler(runtime, body);
+        if (r.ok) sendJson(res, 200, r);
+        else sendError(res, httpStatusFor(r.error.code), r.error);
+      }
     }
   }
 
@@ -288,6 +311,11 @@ async function main(): Promise<void> {
     console.log("CONDUCTOR_READY");
   } catch (e) {
     runtime.state = "failed";
+    if (e instanceof DnaMismatchError) {
+      log("refusing to use this data directory: it belongs to a different DNA (nothing was changed). Use the default directory or another --state-dir.");
+      console.log("CONDUCTOR_FAILED DNA_MISMATCH");
+      return;
+    }
     const ae = classifyError(e, "admin.connect");
     log(`Holochain failed to start: ${formatForLog(ae)} (see .dev/launcher/c/conductor.log)`);
     console.log(`CONDUCTOR_FAILED ${ae.code}`);
