@@ -5,21 +5,21 @@
     "ui"
   ],
   "scripts": {
-    "start": "AGENTS=${AGENTS:-2} npm run network",
-    "network": "hc sandbox clean && npm run build:happ && UI_PORT=$(get-port) concurrently \"npm run start --workspace ui\" \"npm run launch:happ\"",
-    "test": "npm run build:happ && cargo test",
-    "launch:happ": "hc-spin -n $AGENTS --ui-port $UI_PORT workdir/openweb_studio.happ",
-    "package": "npm run build:happ && npm run package --workspace ui && hc web-app pack workdir --recursive",
+    "build:zomes": "bash scripts/build-zomes.sh",
     "build:happ": "npm run build:zomes && hc app pack workdir --recursive",
-    "build:zomes": "RUSTFLAGS='--cfg getrandom_backend=\"custom\"' cargo build --release --target wasm32-unknown-unknown"
+    "test": "npm run build:happ && npm run test:sweettest",
+    "test:sweettest": "cargo test -p site_builder -- --test-threads=1",
+    "smoke:m1": "npm run build:happ && node scripts/m1-smoke.ts",
+    "typecheck:scripts": "tsc -p scripts/tsconfig.json",
+    "package": "npm run build:happ && npm run package --workspace ui && hc web-app pack workdir --recursive"
   },
   "devDependencies": {
-    "@holochain/hc-spin": "^0.700.1",
-    "concurrently": "^6.5.1",
-    "get-port-cli": "^3.0.0"
+    "@holochain/client": "0.21.1",
+    "@types/node": "24.19.4",
+    "typescript": "6.0.3"
   },
   "engines": {
-    "node": ">=16.0.0"
+    "node": ">=24.0.0"
   },
   "hcScaffold": {
     "template": "headless"

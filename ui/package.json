@@ -1,0 +1,1 @@
+{ "name": "openweb_studio-ui", "private": true, "version": "0.0.0", "type": "module", "scripts": { "package": "echo \"UI packaging not implemented until Milestone 2\" && exit 1" } }
