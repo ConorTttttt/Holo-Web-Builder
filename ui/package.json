@@ -1,1 +1,29 @@
-{ "name": "openweb_studio-ui", "private": true, "version": "0.0.0", "type": "module", "scripts": { "package": "echo \"UI packaging not implemented until Milestone 2\" && exit 1" } }
+{
+  "name": "openweb_studio-ui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "package": "echo \"Web-hApp packaging is not part of Milestone 2\" && exit 1"
+  },
+  "dependencies": {
+    "grapesjs": "0.23.9",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "jsdom": "31.0.1",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

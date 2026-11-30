@@ -27,8 +27,11 @@ import {
   type CellId,
 } from "@holochain/client";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { classifyError, formatForLog } from "../shared/app-errors.ts";
+import { probeAppToken } from "./lib/app-auth-probe.ts";
+import { secretEncodings } from "./lib/secret-encodings.ts";
 import {
   LOOPBACK,
   freePort,
@@ -77,14 +80,9 @@ function warn(name: string, detail: string): void {
   console.log(`WARN  ${name} — ${detail}`);
 }
 
-/** Non-sensitive classification of an error message (never the message itself). */
-function safeCategory(msg: string): string {
-  if (/time(d)?[ -]?out/i.test(msg)) return "category: timeout";
-  const close = /close code (\d{3,4})/.exec(msg);
-  if (close) return `category: websocket close ${close[1] ?? "?"}`;
-  const http = /server response: (\d{3})/.exec(msg);
-  if (http) return `category: HTTP ${http[1] ?? "?"}`;
-  return "category: other";
+/** Allowlisted classification (code + typed diagnostics); never the raw message. */
+function safeCategory(e: unknown): string {
+  return formatForLog(classifyError(e, "app.connect"));
 }
 
 async function expectRejection(
@@ -107,7 +105,7 @@ async function expectRejection(
       record(
         name,
         ok,
-        ok ? `rejected (${cls}, matched ${String(expected)})` : `rejected for an unexpected reason (${cls}, ${safeCategory(msg)})`,
+        ok ? `rejected (${cls}, matched ${String(expected)})` : `rejected for an unexpected reason (${cls}, ${safeCategory(e)})`,
       );
     }
   }
@@ -141,7 +139,13 @@ interface Session {
   cellId: CellId;
   grantHash: ActionHash;
   appPort: number;
+  /** Held in memory only, for leak scans; never printed or written. */
+  capSecret: Uint8Array;
+  token: number[] | Uint8Array;
 }
+
+/** Synthetic, disposable secrets used in this run, kept for the log leak scan. */
+const secretsUsed: Uint8Array[] = [];
 
 /** Everything a UI session needs, issued by the privileged side only. */
 async function openSession(admin: AdminWebsocket): Promise<Session> {
@@ -178,18 +182,23 @@ async function openSession(admin: AdminWebsocket): Promise<Session> {
     wsClientOptions: { origin: APP_ORIGIN },
     defaultTimeout: 30_000,
   });
-  // Token reuse must fail (single_use).
-  await expectRejection("single-use app token cannot be reused", () =>
-    AppWebsocket.connect({
-      url: new URL(`ws://${LOOPBACK}:${appPort}`),
-      token,
-      wsClientOptions: { origin: APP_ORIGIN },
-      // Generous: right after a conductor restart a 5 s connect can time out under load.
-      defaultTimeout: 15_000,
-    }),
-    /invalid app authentication token/,
+  // Token reuse must fail (single_use). Uses the precise probe (F7): an explicit
+  // conductor rejection passes; a timeout or connection failure is a FAIL.
+  const reuse = await probeAppToken(`ws://${LOOPBACK}:${appPort}`, APP_ORIGIN, token, 15_000);
+  const control = await probeAppToken(
+    `ws://${LOOPBACK}:${appPort}`,
+    APP_ORIGIN,
+    (await admin.issueAppAuthenticationToken({ installed_app_id: APP_ID, single_use: true, expiry_seconds: 30 })).token,
+    15_000,
   );
-  return { app, cellId, grantHash, appPort };
+  record(
+    "single-use app token cannot be reused",
+    reuse.kind === "rejected" && control.kind === "accepted",
+    reuse.kind === "rejected"
+      ? `explicitly rejected (connection dropped, close ${reuse.closeCode}, ${reuse.latencyMs.toFixed(1)} ms); fresh-token control ${control.kind}`
+      : `NOT verified: outcome ${reuse.kind}${reuse.kind === "timeout" ? " (a timeout is inconclusive)" : ""}; control ${control.kind}`,
+  );
+  return { app, cellId, grantHash, appPort, capSecret, token };
 }
 
 async function closeApp(app: AppWebsocket): Promise<void> {
@@ -274,6 +283,24 @@ async function main(): Promise<void> {
   // Revoking the scoped grant must stop further calls.
   await admin.revokeZomeCallCapability({ action_hash: session.grantHash, cell_id: session.cellId });
   await expectRejection("zome call fails after signing capability is revoked", () => ping(session.app, "after revoke"), /not authorized with reason BadCapGrant/);
+  // Error boundary (F9): a real conductor error that embeds the capability secret
+  // must lose it when mapped. Only booleans are reported; the secret is never printed.
+  try {
+    await ping(session.app, "after revoke, boundary check");
+    record("error boundary strips capability secret from a real conductor error", false, "call unexpectedly succeeded");
+  } catch (e) {
+    const raw = e instanceof Error ? e.message : String(e);
+    const encs = secretEncodings(session.capSecret);
+    const rawHas = encs.some((x) => raw.includes(x));
+    const mapped = JSON.stringify(classifyError(e, "zome.ping"));
+    const mappedHas = encs.some((x) => mapped.includes(x));
+    record(
+      "error boundary strips capability secret from a real conductor error",
+      !mappedHas,
+      `raw conductor error contained the secret: ${rawHas ? "yes" : "no"}; mapped error contains it: ${mappedHas ? "YES" : "no"}; mapped code ${formatForLog(classifyError(e, "zome.ping"))}`,
+    );
+  }
+  secretsUsed.push(session.capSecret, Uint8Array.from(session.token));
 
   // --- socket audit while running ---
   const pid = conductor.child.pid ?? -1;
@@ -331,6 +358,13 @@ async function main(): Promise<void> {
   await stopManaged(conductor);
   await stopManaged(bootstrap);
   procs.length = 0;
+  secretsUsed.push(session.capSecret, Uint8Array.from(session.token));
+
+  // Leak scan: the conductor log must not contain any capability secret or app
+  // token used in this run, in any common encoding.
+  const conductorLog = readFileSync(paths.logFile, "utf8");
+  const leaked = secretsUsed.some((sec) => secretEncodings(sec).some((x) => conductorLog.includes(x)));
+  record("conductor log contains no capability secret or app token from this run", !leaked, `${secretsUsed.length} secrets checked, ${conductorLog.length} bytes of log`);
 
   const failed = checks.filter((c) => c.status === "FAIL");
   const warnings = checks.filter((c) => c.status === "WARN");
@@ -358,7 +392,8 @@ watchdog.unref();
 
 main()
   .catch((e: unknown) => {
-    console.error("SMOKE TEST ERROR:", e instanceof Error ? e.message : String(e));
+    // Never print raw errors: they can contain capability secrets (F9).
+    console.error("SMOKE TEST ERROR:", formatForLog(classifyError(e, "app.connect")));
     process.exitCode = 1;
   })
   .finally(() => {

@@ -11,12 +11,17 @@
     "test:sweettest": "cargo test -p site_builder -- --test-threads=1",
     "smoke:m1": "npm run build:happ && node scripts/m1-smoke.ts",
     "typecheck:scripts": "tsc -p scripts/tsconfig.json",
-    "package": "npm run build:happ && npm run package --workspace ui && hc web-app pack workdir --recursive"
+    "package": "npm run build:happ && npm run package --workspace ui && hc web-app pack workdir --recursive",
+    "test:unit": "vitest run",
+    "auth:regression": "npm run build:happ && node scripts/auth-regression.ts"
   },
   "devDependencies": {
     "@holochain/client": "0.21.1",
+    "@msgpack/msgpack": "3.1.3",
     "@types/node": "24.19.4",
-    "typescript": "6.0.3"
+    "@types/ws": "8.18.2",
+    "typescript": "6.0.3",
+    "ws": "8.23.1"
   },
   "engines": {
     "node": ">=24.0.0"
