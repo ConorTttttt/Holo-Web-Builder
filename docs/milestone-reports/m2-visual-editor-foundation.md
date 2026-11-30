@@ -459,7 +459,7 @@ node scripts/clean-test-runs.ts                               # disposable test 
 | `f85c7f0` | Docs: upstream report drafts (not submitted) |
 | `643c744` | Dev commands, test-run cleanup, real-app screenshots, canvas polish |
 | `00510a7` | Build: `lint:zomes` (same flags; DNA hash re-verified unchanged); `verify-m2.sh` |
-| (next) | Docs: architecture, schema, inventory, ADRs 0007–0009, frontend/editor/design/security docs, this report |
+| `442cf84` | Docs: architecture, schema, inventory, ADRs 0007–0009, frontend/editor/design/security docs, this report |
 
 **No commit changes the DNA hash.** No integrity, `dna.yaml` or build-flag changes were
 made. The build script change only adds a lint mode, and the hash was re-verified.
