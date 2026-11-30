@@ -5,7 +5,7 @@
  * Serves the built UI and a small JSON API on 127.0.0.1 only, and owns a
  * project-owned Holochain conductor with persistent data in .dev/launcher/.
  *
- * Usage: node scripts/launcher/main.ts [--port N]
+ * Usage: node scripts/launcher/main.ts [--port N] [--state-dir .dev/<dir>]
  *   Prints a single-use launch link (valid 120 s) to this terminal.
  *   Press Enter for a new link. Ctrl+C stops everything and revokes signing.
  *
@@ -34,7 +34,16 @@ import { SESSION_IDLE_MS, SessionStore } from "./sessions.ts";
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const UI_DIST = path.join(ROOT, "ui", "dist");
 const HAPP = path.join(ROOT, "workdir", "openweb_studio.happ");
-const STATE_DIR = path.join(ROOT, ".dev", "launcher");
+const DEV_DIR = path.join(ROOT, ".dev");
+
+/** --state-dir <dir>: must resolve inside .dev/ (tests use short, isolated dirs). */
+function parseStateDir(argv: string[]): string {
+  const i = argv.indexOf("--state-dir");
+  if (i === -1) return path.join(DEV_DIR, "launcher");
+  const dir = path.resolve(ROOT, argv[i + 1] ?? "");
+  if (!dir.startsWith(DEV_DIR + path.sep)) throw new Error("--state-dir must be inside .dev/");
+  return dir;
+}
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -75,6 +84,7 @@ function snapshotDist(): Set<string> {
 async function main(): Promise<void> {
   if (!existsSync(path.join(UI_DIST, "index.html"))) throw new Error("ui/dist is missing: run `npm run build --workspace ui`");
   if (!existsSync(HAPP)) throw new Error("workdir/openweb_studio.happ is missing: run `npm run build:happ`");
+  const STATE_DIR = parseStateDir(process.argv);
   mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
   const logFile = path.join(STATE_DIR, "launcher.log");
   /** Safe log: fixed phrases and formatForLog() output only. Never secrets or raw errors. */
@@ -101,14 +111,18 @@ async function main(): Promise<void> {
     new Promise((resolve, reject) => {
       let size = 0;
       const chunks: Buffer[] = [];
+      let tooBig = false;
       req.on("data", (c: Buffer) => {
+        if (tooBig) return; // discard the rest; the 413 is sent once, then the connection closes
         size += c.length;
         if (size > MAX_API_BODY_BYTES) {
+          tooBig = true;
+          chunks.length = 0;
           reject(new Error("OVERSIZED"));
-          req.destroy();
         } else chunks.push(c);
       });
       req.on("end", () => {
+        if (tooBig) return;
         try {
           resolve(size === 0 ? {} : (JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown));
         } catch {
@@ -133,6 +147,7 @@ async function main(): Promise<void> {
       body = await readBody(req);
     } catch (e) {
       const code = e instanceof Error && e.message === "OVERSIZED" ? "OVERSIZED" : "INVALID_INPUT";
+      if (code === "OVERSIZED") res.setHeader("Connection", "close");
       sendError(res, code === "OVERSIZED" ? 413 : 400, appError(code));
       return;
     }
@@ -281,6 +296,6 @@ async function main(): Promise<void> {
 
 main().catch((e: unknown) => {
   // Startup configuration errors are our own fixed strings, not conductor output.
-  console.error(`LAUNCHER ERROR: ${e instanceof Error && /^(ui\/dist|workdir|--port)/.test(e.message) ? e.message : formatForLog(classifyError(e, "launcher.status"))}`);
+  console.error(`LAUNCHER ERROR: ${e instanceof Error && /^(ui\/dist|workdir|--port|--state-dir)/.test(e.message) ? e.message : formatForLog(classifyError(e, "launcher.status"))}`);
   process.exit(1);
 });

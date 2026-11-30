@@ -60,6 +60,19 @@ interface PidRecord {
 
 export type Logger = (line: string) => void;
 
+/** `revoked_at` is `null` (msgpack None) or absent when a grant is still active. */
+const isUnrevoked = (revokedAt: unknown): boolean => revokedAt === undefined || revokedAt === null;
+
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export class HolochainRuntime {
   state: ConductorState = "stopped";
   appInstalled = false;
@@ -89,7 +102,7 @@ export class HolochainRuntime {
    * Stop them only if /proc proves they are ours: the command line must contain
    * this launcher's unique data directory marker.
    */
-  private reapStaleProcesses(): void {
+  private async reapStaleProcesses(): Promise<void> {
     if (!existsSync(this.pidFile)) return;
     let records: PidRecord[] = [];
     try {
@@ -97,6 +110,7 @@ export class HolochainRuntime {
     } catch {
       records = [];
     }
+    const ours: number[] = [];
     for (const r of records) {
       if (!Number.isInteger(r.pid) || r.pid <= 1 || typeof r.marker !== "string" || r.marker.length < 8) continue;
       let cmdline = "";
@@ -107,6 +121,7 @@ export class HolochainRuntime {
       }
       if (cmdline.includes(r.marker)) {
         this.log(`stopping stale project-owned process from a previous launcher run (pid ${r.pid})`);
+        ours.push(r.pid);
         try {
           process.kill(r.pid, "SIGTERM");
         } catch {
@@ -114,6 +129,16 @@ export class HolochainRuntime {
         }
       } else {
         this.log(`pid ${r.pid} from pids.json is not ours; left untouched`);
+      }
+    }
+    // Never start a second conductor on the same data while the old one lives.
+    for (let i = 0; i < 150 && ours.some(alive); i++) await sleep(100);
+    for (const pid of ours.filter(alive)) {
+      this.log(`stale project-owned process ${pid} ignored SIGTERM for 15 s; sending SIGKILL`);
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        /* gone */
       }
     }
     rmSync(this.pidFile, { force: true });
@@ -147,7 +172,7 @@ export class HolochainRuntime {
   async start(): Promise<void> {
     this.state = "starting";
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
-    this.reapStaleProcesses();
+    await this.reapStaleProcesses();
     const { networkSeed } = this.persistentState();
 
     const bootstrapPort = await freePort();
@@ -212,7 +237,7 @@ export class HolochainRuntime {
     let n = 0;
     for (const [cellId, infos] of grants) {
       for (const g of infos) {
-        if (g.cap_grant.tag === GRANT_TAG && g.revoked_at === undefined) {
+        if (g.cap_grant.tag === GRANT_TAG && isUnrevoked(g.revoked_at)) {
           await this.admin.revokeZomeCallCapability({ action_hash: g.action_hash, cell_id: cellId });
           n++;
         }
@@ -225,7 +250,7 @@ export class HolochainRuntime {
   async activeGrantCount(): Promise<number> {
     if (this.admin === null) return -1;
     const grants = await this.admin.listCapabilityGrants({ installed_app_id: APP_ID, include_revoked: false });
-    return grants.flatMap(([, infos]) => infos).filter((g) => g.cap_grant.tag === GRANT_TAG && g.revoked_at === undefined).length;
+    return grants.flatMap(([, infos]) => infos).filter((g) => g.cap_grant.tag === GRANT_TAG && isUnrevoked(g.revoked_at)).length;
   }
 
   async ping(): Promise<{ ok: true; value: PingResult } | { ok: false; error: AppError }> {
@@ -254,8 +279,13 @@ export class HolochainRuntime {
     this.state = "stopped";
     if (this.admin !== null && this.grantHash !== null && this.cellId !== null && prev === "running") {
       try {
+        // Positive control: the session grant must be visible as active before
+        // revocation, so "0 active afterwards" is real evidence, not a filter artefact.
+        const before = await this.activeGrantCount();
         await this.admin.revokeZomeCallCapability({ action_hash: this.grantHash, cell_id: this.cellId });
-        revoked = (await this.activeGrantCount()) === 0;
+        const after = await this.activeGrantCount();
+        revoked = before === 1 && after === 0;
+        if (!revoked) this.log(`revocation check: ${before} active grant(s) before, ${after} after`);
         this.log(revoked ? "signing capability revoked" : "signing capability revocation could not be verified");
       } catch (e) {
         this.log(`signing capability revocation failed: ${formatForLog(classifyError(e, "admin.revoke"))}`);
