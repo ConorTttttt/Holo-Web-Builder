@@ -56,25 +56,34 @@ function dirBytes(p: string): number {
   }
   return n;
 }
-/** Conductor databases only (excludes the log file and the Lair keystore). */
+/**
+ * On-disk bytes of the cell's DHT database (main file + WAL + SHM), where the source
+ * chain lives. Excludes the compiled-WASM cache (wasm.db), keystore and logs. The
+ * databases are not readable with the system SQLite ("unsupported file format"), so
+ * used pages cannot be counted: SQLite checkpoints the WAL in bursts and never
+ * shrinks it, which makes short-phase deltas approximate. The end-to-end ratio against
+ * the logical payload is the reliable figure.
+ */
 const dbBytes = (): number => {
-  const c = path.join(dir, "c");
-  let n = 0;
-  for (const f of readdirSync(c)) {
-    if (f === "ks" || f.endsWith(".log") || f.endsWith(".yaml")) continue;
-    const q = path.join(c, f);
-    n += statSync(q).isDirectory() ? dirBytes(q) : statSync(q).size;
-  }
-  return n;
+  const d = path.join(dir, "c", "databases");
+  return readdirSync(d)
+    .filter((f) => f.startsWith("dht-"))
+    .reduce((n, f) => n + statSync(path.join(d, f)).size, 0);
 };
+/** Logical payload actually committed (project JSON + image bytes), for the ratio. */
+let payloadBytes = 0;
+/** Everything under the conductor's databases directory (for context). */
+const allDbBytes = (): number => dirBytes(path.join(dir, "c", "databases"));
 
 /**
  * Database size after a clean conductor stop (SQLite checkpoints its WAL on
  * close, so this counts what is really stored), then start again.
  */
+let lastAll = 0;
 async function settled(): Promise<number> {
   await runtime.stop();
   const n = dbBytes();
+  lastAll = allDbBytes();
   runtime = new HolochainRuntime({ dir, happ: path.join(ROOT, "workdir/openweb_studio.happ"), dnaHash, log });
   await runtime.start();
   return n;
@@ -150,7 +159,9 @@ async function main(): Promise<void> {
   const perSize: Record<string, unknown> = {};
   let mediumSite = "";
   for (const [label, bytes] of Object.entries(sizes)) {
-    const [created, tCreate] = await timed(() => call<CreateSiteResult>(API_PATHS.sitesCreate, { siteId: randomUUID(), name: `Site ${label}`, first: { project: project(bytes, "v0"), assets: [], opId: opId() } }));
+    const p0 = project(bytes, "v0");
+    const [created, tCreate] = await timed(() => call<CreateSiteResult>(API_PATHS.sitesCreate, { siteId: randomUUID(), name: `Site ${label}`, first: { project: p0, assets: [], opId: opId() } }));
+    payloadBytes += Buffer.byteLength(JSON.stringify(p0));
     let parent = created.summary.latestRevision;
     const saveTimes: number[] = [];
     const n = label === "medium" ? SAVES : 10;
@@ -159,6 +170,7 @@ async function main(): Promise<void> {
       const p = project(bytes, `v${i}`);
       const [r, t] = await timed(() => call<SaveResultDto>(API_PATHS.revisionsSave, { site: created.summary.site, expectedParent: parent, name: `Site ${label}`, project: p, assets: [], opId: opId() }));
       if (r.status !== "created") throw new Error("expected created");
+      payloadBytes += r.revision.projectBytes;
       parent = r.revision.revision;
       saveTimes.push(t);
     }
@@ -189,6 +201,7 @@ async function main(): Promise<void> {
   const img = noisePng(900_000);
   const dbA = await settled();
   const [first, tFirst] = await timed(() => call<AssetMetaDto>(API_PATHS.assetsPut, putBody(img)));
+  payloadBytes += first.bytes;
   const dbB = await settled();
   const dupTimes: number[] = [];
   for (let i = 0; i < 5; i++) {
@@ -198,7 +211,8 @@ async function main(): Promise<void> {
   }
   const dbC = await settled();
   const small = noisePng(20_000);
-  const [, tSmall] = await timed(() => call<AssetMetaDto>(API_PATHS.assetsPut, putBody(small)));
+  const [smallMeta, tSmall] = await timed(() => call<AssetMetaDto>(API_PATHS.assetsPut, putBody(small)));
+  payloadBytes += smallMeta.bytes;
   const getTimes: number[] = [];
   for (let i = 0; i < 5; i++) getTimes.push((await timed(() => call(API_PATHS.assetsGet, { asset: first.asset })))[1]);
   out["assets"] = {
@@ -214,7 +228,9 @@ async function main(): Promise<void> {
   };
 
   // A site with an image, reopened (content + image retrieval).
-  const withImg = await call<CreateSiteResult>(API_PATHS.sitesCreate, { siteId: randomUUID(), name: "Photo site", first: { project: project(20_000, "img", [first.sha256]), assets: [{ sha256: first.sha256, asset: first.asset }], opId: opId() } });
+  const pImg = project(20_000, "img", [first.sha256]);
+  const withImg = await call<CreateSiteResult>(API_PATHS.sitesCreate, { siteId: randomUUID(), name: "Photo site", first: { project: pImg, assets: [{ sha256: first.sha256, asset: first.asset }], opId: opId() } });
+  payloadBytes += Buffer.byteLength(JSON.stringify(pImg));
   const [, tOpenImg] = await timed(async () => {
     const c = await call<RevisionContentDto>(API_PATHS.revisionsLoad, { site: withImg.summary.site, revision: null });
     for (const a of c.assets) await call(API_PATHS.assetsGet, { asset: a.asset });
@@ -235,7 +251,15 @@ async function main(): Promise<void> {
   const asset = await call<{ dataBase64: string }>(API_PATHS.assetsGet, { asset: reopened.assets[0]?.asset });
   out["restartContentIntact"] = Buffer.from(asset.dataBase64, "base64").equals(Buffer.from(img));
 
-  out["storage"] = { note: "database bytes measured after a clean conductor stop (WAL checkpointed)", dbBytesFreshCell: db0, dbBytesEnd: dbBeforeRestart, dataDir: path.relative(ROOT, dir) };
+  out["storage"] = {
+    note: "cell DHT database files (main + WAL + SHM) after a clean conductor stop; excludes the WASM cache; WAL never shrinks, so this is an upper bound",
+    cellDbBytesFresh: db0,
+    cellDbBytesEnd: dbBeforeRestart,
+    payloadBytesCommitted: payloadBytes,
+    onDiskPerPayloadByte: Math.round(((dbBeforeRestart - db0) / Math.max(1, payloadBytes)) * 100) / 100,
+    allDatabaseFilesBytesEnd: lastAll,
+    dataDir: path.relative(ROOT, dir),
+  };
   await runtime.stop();
 
   writeFileSync(path.join(ROOT, ".dev/logs/m3/perf.json"), JSON.stringify(out, null, 2) + "\n");
