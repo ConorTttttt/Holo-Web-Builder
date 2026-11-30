@@ -27,8 +27,9 @@ nix develop -c cargo fmt --all -- --check
 ```
 - Never use the global `holochain`/`hc` (0.7.0). Never `cargo build` the zomes directly:
   use `npm run build:zomes` (path remapping → reproducible DNA hash, ADR 0005).
-- The checkout path contains spaces. Quote paths and use `CARGO_ENCODED_RUSTFLAGS`, not
-  `RUSTFLAGS`. Keep Lair socket paths under 107 bytes (short run dirs `.dev/r/<id>/c`).
+- Checkout: `/mnt/holochain/openweb-studio` (moved in M2; ADR 0003 superseded). Still quote
+  paths and use `CARGO_ENCODED_RUSTFLAGS`, not `RUSTFLAGS`. Keep Lair socket paths under
+  107 bytes (short run dirs `.dev/r/<id>/c`).
 
 ## Holochain invariants
 - Versions: holochain/hc 0.7.1, hdk `=0.7.1`, hdi `=0.8.1`, @holochain/client 0.21.1,

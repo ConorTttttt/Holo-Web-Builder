@@ -23,12 +23,6 @@
 
         shellHook = ''
           export PS1='\[\033[1;34m\][holonix:\w]\$\[\033[0m\] '
-
-          # OpenWeb Studio workaround (see docs/adr/0003-dev-shell-path-with-spaces.md):
-          # `nix develop` sets out=$PWD/outputs/out and stdenv adds "-rpath $out/lib" to
-          # NIX_LDFLAGS. That directory never exists in a dev shell, and when the checkout
-          # path contains spaces the linker splits it into bogus arguments. Strip it.
-          export NIX_LDFLAGS="''${NIX_LDFLAGS//"-rpath $out/lib"/}"
         '';
       };
     };
