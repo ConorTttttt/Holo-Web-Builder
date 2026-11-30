@@ -1,74 +1,109 @@
-# OpenWeb Studio (working name) — technical proof of concept
+# OpenWeb Studio (working name): technical proof of concept
 
 A local-first, no-code static website builder built on Holochain. **Private, unreleased,
 not production-ready.** No project licence has been selected yet (see `DECISIONS.md`, D07).
 
-Current state: **Milestone 1: scaffold and real Holochain connectivity.** There is no
-editor UI yet. See [`docs/milestone-reports/`](docs/milestone-reports/) for verified results.
+**Current state: Milestone 2, visual editor foundation.** There is a React application
+(welcome, dashboard, settings) with a three-panel visual editor built on GrapesJS core,
+plus a **development-only** launcher that connects the UI to a real local Holochain
+conductor. **Websites are not saved yet:** the editor runs in clearly labelled
+*temporary* workspaces. Saving to Holochain is Milestone 3. Verified results:
+[`docs/milestone-reports/`](docs/milestone-reports/).
 
 Specification: [`START_HERE.md`](START_HERE.md), [`DESIGN_BRIEF.md`](DESIGN_BRIEF.md),
 [`DECISIONS.md`](DECISIONS.md), [`CLAUDE_CODE_PROMPT.md`](CLAUDE_CODE_PROMPT.md).
-Approved plan: [`docs/plan/`](docs/plan/).
+Approved plan and owner instructions: [`docs/plan/`](docs/plan/).
 
 ## Prerequisites
 
 - Linux x86_64 (verified: Ubuntu 26.04). macOS/WSL2 should work through Nix but are untested.
-- [Nix](https://developer.holochain.org/get-started/) with flakes enabled and the
-  `holochain-ci.cachix.org` substituter (Holochain's standard setup).
-- About 10 GB free disk (Rust `target/` is about 6.4 GB) and 8 GB+ free RAM. The first
-  Sweettest build compiles the native `holochain` crate (about 8.5 min on 6 jobs, peak about 3 GB RSS).
-- `unshare` (util-linux) for the optional network-isolated run.
+- [Nix](https://developer.holochain.org/get-started/) with flakes and the
+  `holochain-ci.cachix.org` substituter.
+- About 10 GB free disk (Rust `target/` ≈ 6.4 GB) and 8 GB+ free RAM.
+- **Google Chrome** at `/opt/google/chrome` for browser tests only (ADR 0009). Tests run
+  Chrome with its sandbox enabled; no browser is downloaded.
+- `unshare` (util-linux) for the network-isolated runs.
 
-Nothing needs to be installed globally. All tools come from the pinned flake
-(Holonix `main-0.7`: holochain 0.7.1, hc 0.7.1, lair 0.7.1, Rust 1.95.0, Node 24.18.0).
-The global `holochain`/`hc` binaries are never used.
+Nothing is installed globally. Everything comes from the pinned flake (Holonix `main-0.7`:
+holochain 0.7.1, hc 0.7.1, lair 0.7.1, Rust 1.95.0, Node 24.18.0). The global
+`holochain`/`hc` binaries are never used.
 
 ## Setup
 
 ```bash
-nix develop -c holochain --version        # holochain 0.7.1 (first run downloads the dev shell)
-nix develop -c npm ci                     # exact pinned npm dev dependencies
+cd /mnt/holochain/openweb-studio
+nix develop -c holochain --version                         # holochain 0.7.1
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 nix develop -c npm ci   # exact pinned npm dependencies
 ```
 
 Prefix every command with `nix develop -c`, or open a shell with `nix develop`.
 
-## Build, test, smoke test
+## Run the app (development launcher)
 
 ```bash
-export CARGO_BUILD_JOBS=6                 # optional: limit build concurrency
-
-nix develop -c npm run build:happ         # zomes → WASM (reproducible, ADR 0005) → .dna → .happ
-nix develop -c npm test                   # build:happ + Sweettest (real in-process conductors)
-nix develop -c npm run typecheck:scripts  # strict TypeScript check of scripts/
-nix develop -c npm run smoke:m1           # real holochain process + @holochain/client round trip
-
-# Same smoke test inside a loopback-only network namespace (no external network at all):
-nix develop -c unshare --user --map-root-user --net \
-  bash -c 'ip link set lo up && node scripts/m1-smoke.ts'
+nix develop -c npm run dev:launcher
 ```
 
-Always build the zomes with `npm run build:zomes` / `build:happ`, never with a bare
-`cargo build`. A bare build embeds local paths and gives a different DNA hash.
+This builds the hApp and the UI, starts a project-owned conductor (persistent data in
+`.dev/launcher/`) and a loopback bootstrap/relay server, and serves the app on
+`http://127.0.0.1:<port>`. The terminal shows a **single-use launch link** (valid for
+2 minutes). Open it in a browser on this computer. Press **Enter** in the terminal for a
+new link (for example after reloading the page) and **Ctrl+C** to stop. Stopping revokes
+the session's signing access. Security design:
+[`docs/security/dev-launcher.md`](docs/security/dev-launcher.md).
 
-The smoke test writes run data (conductor database, keystore, logs, `report.json`) to
-`.dev/r/<id>/`, which is gitignored. It starts and stops only its own processes, on free
-loopback ports.
+UI-only work without Holochain: `nix develop -c npm run dev:ui` (Vite dev server, no CSP;
+do not use it for security testing).
+
+## Build and test
+
+```bash
+export CARGO_BUILD_JOBS=6
+
+nix develop -c npm run build:happ        # zomes → WASM (reproducible, ADR 0005) → .dna → .happ
+nix develop -c npm test                  # build:happ + Sweettest (real in-process conductors)
+nix develop -c npm run typecheck         # strict TypeScript: scripts/, shared/, ui/
+nix develop -c npm run test:unit         # Vitest: errors, validation, round trip, launcher guards
+nix develop -c npm run test:e2e          # Playwright: editor, security, launcher (real conductor)
+nix develop -c npm run smoke:m1          # real conductor + client smoke test (M1, hardened in M2)
+nix develop -c npm run auth:regression   # token-reuse/expiry/origin probes across restarts
+nix develop -c npm run lint:zomes        # clippy with the reproducible-build flags
+nix develop -c cargo fmt --all -- --check
+
+nix develop -c bash scripts/verify-m2.sh # everything above (+ network-isolated runs), logged
+nix develop -c npm run dev:clean-runs    # delete disposable test-conductor data (keeps reports)
+```
+
+Network-isolated runs (loopback only, ADR 0006):
+
+```bash
+nix develop -c unshare --user --map-root-user --net bash -c 'ip link set lo up && node scripts/m1-smoke.ts'
+# Chrome refuses to run as namespace root with its sandbox on, so drop back to your uid:
+nix develop -c unshare --user --map-root-user --net bash -c \
+  "ip link set lo up && unshare --user --map-user=$(id -u) --map-group=$(id -g) bash -c 'cd ui && npx playwright test --project=launcher'"
+```
+
+Always build zomes with `npm run build:zomes`/`build:happ`, never a bare `cargo build`
+(a bare build gives a different DNA hash).
 
 ## Repository layout
 
 ```
-dnas/site_builder/                    DNA (dna.yaml) + zomes
-  zomes/integrity/site_builder/       validation (DNA-hash-relevant)
-  zomes/coordinator/site_builder/     zome functions + tests/ (Sweettest)
-workdir/                              happ.yaml, web-happ.yaml (bundles are build outputs)
-scripts/                              build-zomes.sh, dev runtime, smoke test (dev-only)
-ui/                                   placeholder; React + Vite UI starts in Milestone 2
-docs/                                 architecture, schema, ADRs, dependency inventory, reports, plan
-flake.nix / flake.lock                pinned Holonix environment
+dnas/site_builder/            DNA + integrity/coordinator zomes (+ Sweettest)
+workdir/                      happ.yaml, web-happ.yaml (bundles are build outputs)
+shared/                       app-errors, launcher-api, csp (used by UI, launcher, scripts)
+scripts/launcher/             development launcher (dev only)
+scripts/lib/                  dev-runtime, app-auth-probe, secret-encodings
+scripts/*.ts|sh               build-zomes, m1-smoke, auth-regression, clean-test-runs, verify-m2
+ui/src/                       React app: screens, editor, project (schema + validation),
+                              domain (typed repositories), launcher client, ui primitives, styles
+ui/tests/                     e2e (Playwright), fixtures (valid + 30 malicious projects), screenshots script
+docs/                         architecture, frontend, editor integration, design system, schema,
+                              security/, adr/, dependency inventory, reports, plan, upstream-drafts
 ```
 
-## What was removed from the scaffold
+## What is deliberately not implemented yet
 
-`npm start` / `npm run network` / `launch:happ` (`hc-spin`) were removed. They cannot keep
-persistent data, need sudo for an AppArmor profile on this host, and `hc sandbox clean` can
-delete data. See [ADR 0002](docs/adr/0002-dev-runtime-not-hc-spin-or-hc-sandbox.md).
+Saving websites to Holochain (M3), images/assets (M3), backup and static export (M4),
+publishing releases (M5), independent hosting (M6), desktop packaging. The UI shows these
+as unavailable and says when they arrive.

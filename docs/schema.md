@@ -1,8 +1,10 @@
 # Data schema
 
-_Status: Milestone 1._ **No application entry types or link types exist yet.** This file
-records the current DNA state and the approved v0 target schema that Milestones 3–5 will
-implement. Every change listed in section 2 changes the DNA hash.
+_Status: Milestone 2._ **No application entry types or link types exist yet** (the DNA is
+unchanged since Milestone 1). This file records the current DNA state, the approved v0
+target schema that Milestones 3–5 will implement (every change in section 2 changes the
+DNA hash), and, from Milestone 2, the editor's project-data schema (section 3) and the
+launcher API (section 4).
 
 ## 1. Current (Milestone 1)
 
@@ -46,3 +48,47 @@ Privacy constraints (owner §5):
 - Public records must not contain private site UUIDs, draft hashes, asset content or
   credentials.
 - The `CapGrant` delete rule must carry over.
+
+## 3. Project data schema v1 (`openweb-project/1`, Milestone 2)
+
+Project data is GrapesJS 0.23.9 project JSON restricted by `ui/src/project/schema.ts` and
+enforced by `validateProject()` before anything reaches GrapesJS. Full rules and limits:
+[`security/project-validation.md`](security/project-validation.md).
+
+```
+{ assets: [], styles: Rule[], pages: [Page], symbols: [], dataSources: [] }
+Page  = { frames: [{ component: Wrapper, id? }], type?: "main", id? }
+Wrapper = { type: "wrapper", stylable?, head?: {type:"head"}, docEl?: {tagName:"html"}, components?: Block[] }
+Block = { type: OwType, tagName?, attributes?: {id?, "data-ow", …per type}, components? }
+Text children = { type: "textnode", content: string } | { tagName: b|strong|i|em|br, components? }
+Rule  = { selectors: ["#<existing id>"], style: { <28 allowlisted properties> } }
+```
+
+| Type | Tag | Children | Extra attributes |
+|---|---|---|---|
+| `ow-section` | `section` | flow (no section) | — |
+| `ow-container` | `div` | flow (no section) | — |
+| `ow-columns` | `div` | 2–4 × `ow-column` | — |
+| `ow-column` | `div` | flow (no section, no columns) | — |
+| `ow-heading` | `h1`–`h4` | text | — |
+| `ow-paragraph` | `p` | text | — |
+| `ow-button` | `a` | text | `href` (approved destinations) |
+| `ow-image` | `div` (`role="img"`) | none | `aria-label` (plain text) |
+| `ow-spacer` | `div` | none | — |
+| `ow-divider` | `hr` | none | — |
+
+This JSON is what M3 will store as `DraftRevision.project_json`, which is why it must stay
+within the 256 KiB draft-revision limit.
+
+## 4. Development launcher API (Milestone 2, development only)
+
+`shared/launcher-api.ts`. All endpoints are `POST`, `application/json`, same origin.
+
+| Path | Auth | Response `value` |
+|---|---|---|
+| `/api/session` | body `{launchSecret}` (single use, 120 s) | `{sessionToken, idleTimeoutSeconds}` |
+| `/api/status` | Bearer | `{launcher:"development", conductor, network:"loopback-isolated", appInstalled, allowedFunctions, projectPersistence:"not-available"}` |
+| `/api/holochain/ping` | Bearer | `{roundTripMs, agentShort, dnaName}` |
+| `/api/session/end` | Bearer | `null` |
+
+Errors: `{ ok: false, error: AppError }` with HTTP 400/401/403/404/405/413/415/421/502/503.
