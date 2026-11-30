@@ -41,7 +41,7 @@
   font-size: var(--ow-text-3xl);
   font-weight: var(--ow-weight-bold);
   letter-spacing: -0.02em;
-  max-width: 14em;
+  max-width: 20em;
 }
 .ow-welcome__lead {
   margin-top: var(--ow-space-4);

@@ -285,9 +285,12 @@ function TextStyle({ label, prop, placeholder, style, apply }: { label: string; 
   );
 }
 
+/** Colour field. When unset, the swatch shows the canvas default (not black). */
+const DEFAULT_SWATCH: Record<string, string> = { color: "#1f2328", "background-color": "#ffffff", "border-top-color": "#d0d7de" };
+
 function ColorStyle({ label, prop, style, apply }: { label: string; prop: string; style: Record<string, string>; apply: (p: string, v: string) => boolean }): ReactNode {
   const current = style[prop] ?? "";
-  const hex = /^#[0-9a-fA-F]{6}$/.test(current) ? current : "#000000";
+  const hex = /^#[0-9a-fA-F]{6}$/.test(current) ? current : (DEFAULT_SWATCH[prop] ?? "#ffffff");
   return (
     <Field label={label}>
       {({ id }) => (

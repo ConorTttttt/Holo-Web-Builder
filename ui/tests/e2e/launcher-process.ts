@@ -15,10 +15,11 @@ export class LauncherProcess {
   origin = "";
   port = 0;
   private waiters: { re: RegExp; from: number; resolve: (l: string) => void }[] = [];
-  private constructor(
-    readonly child: ChildProcessWithoutNullStreams,
-    readonly stateDir: string,
-  ) {
+  readonly child: ChildProcessWithoutNullStreams;
+  readonly stateDir: string;
+  private constructor(child: ChildProcessWithoutNullStreams, stateDir: string) {
+    this.child = child;
+    this.stateDir = stateDir;
     let buf = "";
     child.stdout.on("data", (c: Buffer) => {
       buf += c.toString("utf8");

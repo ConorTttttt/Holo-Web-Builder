@@ -69,7 +69,8 @@ export function blockDefinition(type: OwType): Record<string, unknown> {
 
 /** Base appearance of each type in the canvas (not part of project data). */
 export const CANVAS_CSS = `
-body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2328; line-height: 1.5; margin: 0; }
+html, body { background: #ffffff; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2328; line-height: 1.5; margin: 0; min-height: 100%; }
 [data-ow="section"] { display: block; padding: 48px 24px; min-height: 80px; }
 [data-ow="container"] { max-width: 960px; margin: 0 auto; padding: 16px; min-height: 48px; }
 [data-ow="heading"] { margin: 0 0 16px; line-height: 1.2; }
