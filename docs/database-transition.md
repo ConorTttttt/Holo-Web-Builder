@@ -1,0 +1,55 @@
+# Database transition (Milestone 3)
+
+The M3 integrity zome changes the DNA hash:
+`uhC0kY3ZpukXrCdIlgRHAq_IY71zpXWU43sM4r5L-Qc-ohnh7Zg1j` →
+`uhC0k1Png_QbXJTmEb7yUKg880W25DodEAtpbkgbI6Rr8J7-DB67I`.
+A conductor cell created for the old DNA cannot run the new one, and the new DNA is a
+different network.
+
+## What changed
+
+| | Milestone 2 | Milestone 3 |
+|---|---|---|
+| Default launcher data directory | `.dev/launcher/` | `.dev/dna-<first 12 characters after "uhC0k">/`. For this DNA: `.dev/dna-1Png_QbXJTmE/` |
+| Binding to a DNA | none | `state.json` records `dnaHash` (bundle hash from the pinned `hc dna hash`) |
+| Directory of another DNA | silently reused | **refused before anything starts**, files unchanged (`CONDUCTOR_FAILED DNA_MISMATCH`) |
+| Directory with conductor data but no recorded DNA (M2 style) | reused | **refused**, files unchanged |
+
+The owner instruction overrides the M2 report's §16.7, which proposed deleting
+`.dev/launcher`. Nothing is deleted. There is no automatic reset.
+
+## Existing data inventory (30 November 2026, before M3 work)
+
+| Location | Contents | Size | Action |
+|---|---|---|---|
+| `.dev/launcher/` | M2 default dev-conductor directory | **absent** at the start of M3, in both this checkout and the Downloads copy. Nothing records whether it was ever created: M2's tests used isolated `.dev/t/` directories. | none (the M3 launcher would still never open it) |
+| `.dev/r/` (54 run directories) | M1/M2 smoke and auth-regression reports and logs; conductor data already cleaned | 1.0 MB | kept, untouched |
+| `.dev/t/` (16 run directories) | M2 launcher-test run directories | 420 KB | kept, untouched |
+| `.dev/sandboxes/`, `.dev/logs/`, `.dev/playwright/` | M1/M2 logs and reports | < 400 KB | kept, untouched |
+| `/mnt/holochain/offloaded/sf/Downloads/openweb-studio` | Previous checkout (recovery copy, M1 data) | 7.7 GB (measured, read-only `du`) | **untouched** (owner instruction) |
+
+M3 test runs create **new** directories under `.dev/t/` and `.dev/r/`, plus
+`.dev/repro/` for the reproducibility check (removed after it passes). The developer's
+own data lives in the new per-DNA directory.
+
+## Why per-DNA directories
+- **Nothing is reused by accident.** A cell for one DNA is never opened by a launcher
+  built for another, so a DNA change cannot corrupt, reset or mix data.
+- **Old data stays usable.** Checking out an older commit and running the launcher
+  selects that commit's directory again.
+- **Deletion is a deliberate act.** `npm run dev:clean-runs` touches only `.dev/r` and
+  `.dev/t`, never `.dev/dna-*` or `.dev/launcher`.
+
+## Evidence
+`ui/tests/e2e/transition.spec.ts` (run in both host and namespace verification):
+- **Directory of another DNA.** A directory recorded for the M1/M2 DNA hash is refused
+  with no process started. It is byte-identical afterwards (SHA-256 of every file,
+  except the launcher's own append-only log).
+- **M2-style directory.** One containing conductor data without a recorded DNA is
+  refused the same way.
+- **Fresh directory.** It is bound to the M3 DNA and reopens normally.
+
+## Migrating real data later
+Real users do not exist yet, so M3 needs no data migration. For the future, see
+[schema.md §6](schema.md): read the old cell, re-create the data in the new DNA, and key
+on `site_id` and digests, not on action hashes.

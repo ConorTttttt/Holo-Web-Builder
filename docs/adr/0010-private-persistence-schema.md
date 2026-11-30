@@ -68,7 +68,7 @@ AssetBlob that holds it.
 | The set of `data-asset` digests in `project_json` equals `assets[*].sha256` (no dangling or unused reference) | ✅ | ❌ |
 | `site`, `parent`, `restored_from` and `assets[*].blob` are Create actions of the right type **by the same author** (`must_get_action`, public metadata) | ✅ | ❌ (needs the hidden field values) |
 | `parent` is earlier on the chain than the revision | ✅ | ❌ |
-| `parent`/`restored_from` belong to the same site (cross-project) | ✅ if the author's private parent entry is readable during inline validation (verified by test, see report) | ❌ |
+| `parent`/`restored_from` belong to the same site (cross-project) | ✅ (`must_get_entry` of the author's own private entry works during inline validation: verified by Sweettest `cross_project_references_are_rejected`) | ❌ |
 | AssetBlob: ≤ 1 MiB; `sha256(data) == sha256`; MIME is one of four, **sniffed from the signature**, matches the declared type; header dimensions 1–8192 px per side and ≤ 32 MP; GIF/WebP ≤ 500 frames; no SVG | ✅ | ❌ |
 
 **Ownership is never a field.** It always comes from action authorship: the validator
@@ -158,3 +158,27 @@ and mapped by the launcher to typed `AppError` codes. Raw text never reaches the
   metadata. Content and image bytes are not visible. See `docs/security/private-data.md`.
 - The fourth type (`AssetSalt`) and the `restored_from`/`op_id` fields go beyond the
   approved v0 table. They are reversible until the first external peer exists.
+
+## Verified results (end of Milestone 3)
+
+- **Integrity rules hold on their own.** Commits forged through a test-only coordinator,
+  bypassing every coordinator check, are rejected:
+  - bad `schema_version`, malformed or oversized JSON, dangling `data-asset` references
+    and a bad `op_id`;
+  - a parent or site of the wrong type, and a cross-site parent or `restored_from`;
+  - an asset link to a blob with a different digest, and a blob whose SHA-256 does not
+    match its bytes;
+  - updates and deletes.
+- **Inline validation can read the author's own private parent entry**
+  (`must_get_entry`), so the cross-project rule is enforced on the author's node. An
+  unresolvable parent makes the commit fail with nothing written.
+- **Records are private.** An author's own `get` returns their private content, as
+  designed. A second agent's `get`/`get_details` return the action without content, or
+  nothing for the entry hash. This was tested after proving the second agent had
+  synchronised the first agent's action metadata.
+- **Concurrency.** 8 concurrent `save_revision` calls from one parent produce exactly 1
+  commit; the other 7 fail with `HeadMoved`.
+- **Image structure.** The image check validates the complete container structure. The
+  first implementation read only headers and accepted a truncated PNG (found by
+  Sweettest), and accepted a PNG with an HTML payload appended. Both are now refused.
+- The DNA hash and the test evidence are in the M3 report.

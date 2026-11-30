@@ -22,8 +22,13 @@ Code: `ui/src/project/{schema,values,validate}.ts` · Fixtures:
 - Text components (heading, paragraph, button) contain only `textnode` (`{type, content}`
   with plain text) and inline `b/strong/i/em/br`.
 - Attributes: `id` (`^[A-Za-z][A-Za-z0-9_-]{0,63}$`, unique), `data-ow` (must equal the
-  type), button `href` (approved link destinations), image placeholder `role="img"` and
-  `aria-label` (plain text ≤ 300).
+  type), button `href` (approved link destinations), image `role="img"`, `aria-label` (plain
+  text ≤ 300) and, from M3, `data-asset`: exactly 64 lowercase hex digits (a SHA-256
+  digest). URLs, data URIs and bytes are never accepted for images.
+- Where it runs (M3): in the browser before every load, save and JSON apply; in the
+  **launcher** (same code, imported by Node) on every save/create request and again on
+  every load before returning; the integrity zome adds structural checks (size, top-level
+  shape, `data-asset` ⇄ asset list) on the author's node.
 - Link destinations: `#section-id`, `https://…`, `http://…` (no credentials), `mailto:…`,
   `tel:…`. Control characters, whitespace, bidi/zero-width characters, relative paths,
   `//host`, and every other scheme are refused.

@@ -31,7 +31,7 @@ nix develop -c npm run smoke:m1           # real conductor + client smoke test
 nix develop -c npm run auth:regression    # app-token probes across conductor restarts
 nix develop -c npm run lint:zomes         # clippy with the build flags (never bare cargo clippy)
 nix develop -c npm run dev:launcher       # run the app (development only)
-nix develop -c bash scripts/verify-m2.sh  # full verification, logs in .dev/logs/verify-m2
+nix develop -c bash scripts/verify-m3.sh  # full verification, logs in .dev/logs/verify-m3
 nix develop -c cargo fmt --all -- --check
 ```
 - Never use the global `holochain`/`hc` (0.7.0). Never `cargo build` the zomes directly:
@@ -70,6 +70,22 @@ nix develop -c cargo fmt --all -- --check
 - **Honesty:** never label data as saved unless it was persisted. Temporary workspaces are
   created only by explicit user action, never as a fallback.
 
+## Persistence invariants (M3)
+- The owner's source chain is the ONLY persistent store for projects and images. Never
+  add localStorage/IndexedDB/files/caches as a fallback (tests assert browser storage is
+  empty).
+- All four entry types are private and immutable. Coordinator reads use `query` of the
+  caller's own chain only. Never add network `get` to production coordinator code.
+- Content rules run only on the author (inline `CreateEntry`). Remote validators see
+  actions only. Keep that table in `docs/schema.md` §2.1 accurate.
+- Saves: Strict chain-top ordering; `expected_parent`; `op_id` replay checked BEFORE
+  stale. Never report "saved" before a confirmed answer (ADR 0011).
+- Images: the type comes from the bytes (`shared/image-sniff.ts` ⇄ `image.rs` must stay
+  identical); project JSON holds only `data-asset` digests, never bytes or URLs.
+- Launcher data directories are bound to one DNA (`state.json`). Never reset or delete
+  them automatically; a DNA change gets a new directory (`docs/database-transition.md`).
+- The test-only coordinator `site_builder_testkit` must never be added to `dna.yaml`.
+
 ## Network and privacy
 - Dev/test networks: project-owned loopback bootstrap/relay plus a random network seed.
   Never use public bootstrap or relay URLs (`hc sandbox generate` writes them; do not use it).
@@ -81,7 +97,7 @@ nix develop -c cargo fmt --all -- --check
 ## Known limitations
 - kitsune2 0.5.4's iroh endpoint binds UDP on all interfaces (no option). Use the namespace
   for strict isolation.
-- The scaffold's placeholder validation and `signal_action` remain until M3 (19 clippy
-  unused-variable warnings: 18 integrity, 1 coordinator).
+- Clippy must stay at 0 warnings (the scaffold placeholders were removed in M3).
+- One launcher session at a time; a page reload ends it (reconnect in place keeps edits).
 - Launcher children survive a SIGKILL of the launcher; the next start cleans up.
   See `docs/security/known-limitations.md`.

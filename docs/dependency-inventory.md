@@ -1,7 +1,7 @@
 # Dependency inventory
 
-_Last updated: Milestone 2, 30 November 2026._ Full generated lists:
-[`dependencies/rust-crates.tsv`](dependencies/rust-crates.tsv) (837 crates, unchanged since M1) and
+_Last updated: Milestone 3, 30 November 2026._ Full generated lists:
+[`dependencies/rust-crates.tsv`](dependencies/rust-crates.tsv) (837 crates; the M3 changes added only dependency **edges**, no new crate versions) and
 [`dependencies/npm-packages.tsv`](dependencies/npm-packages.tsv) (127 entries from `package-lock.json`, with scope).
 
 > This is an engineering inventory, **not a legal review**. No outbound project licence has
@@ -31,12 +31,38 @@ _Last updated: Milestone 2, 30 November 2026._ Full generated lists:
 | hdk | `=0.7.1` | coordinator zome (compiled into WASM) | **CAL-1.0** |
 | holochain_serialized_bytes | `=0.0.57` | both zomes | Apache-2.0 |
 | serde | `1.0` → 1.0.228 | both zomes | MIT OR Apache-2.0 |
+| serde_json | `=1.0.154` | **integrity** zome (M3: structural check of project JSON) | MIT OR Apache-2.0 |
+| sha2 | `=0.10.9` | **integrity** + coordinator (M3: SHA-256 of image bytes; no SHA-256 host function exists in hdi 0.8.1/hdk 0.7.1) | MIT OR Apache-2.0 |
+| serde_bytes | `=0.11.19` | both zomes (M3: msgpack `bin` encoding of digests and image bytes) | MIT OR Apache-2.0 |
+| site_builder_testkit | local, `publish = false` | **test-only** coordinator WASM for Sweettest (never in `dna.yaml` or the hApp) | (project code, no licence selected) |
 | holochain (feature `test_utils`, `wasmer-sys-cranelift`) | `0.7.1` | Sweettest only (dev-dependency) | **CAL-1.0** |
 | tokio | `1.49` → lockfile | Sweettest only | MIT |
 
 Licence summary for the **WASM dependency graph** (259 crates, an upper bound computed
 from `cargo metadata --filter-platform wasm32-unknown-unknown`): predominantly
-MIT/Apache-2.0 permissive.
+MIT/Apache-2.0 permissive. **M3:** serde_json, sha2 0.10.9 and serde_bytes were already in
+this upper bound (through hdi's own dependencies). Using them directly in the integrity
+zome adds no new crate and no new licence. They are compiled into the integrity WASM, so
+they are part of what determines the DNA hash.
+
+### 2.1 Rust advisory scan (M3, first run)
+
+`cargo audit --no-fetch --stale` used the user-installed `cargo-audit` (not part of the
+dev shell) and the local RustSec database dated 12 Nov 2026. It ran offline and sent
+nothing.
+
+| Scope (from the TSV) | Vulnerabilities | Warnings |
+|---|---|---|
+| **WASM graph (shipped in the DNA)** | **0** | unmaintained: `paste` 1.0.15, `pin-utils` 0.1.1, `proc-macro-error` 1.0.4 (all compile-time/utility crates) |
+| test/build-only (Sweettest links the conductor crate) | 11: `libsqlite3-sys` 0.35.0 (SQLite CVE), `quinn-proto` 0.11.14 (5: remote panic/DoS), `ruzstd` 0.8.3 (decompression bomb), `zip` 8.6.0 (4: extraction) | 5: `ansi_term`, `proc-macro-error2`, `rustls-pemfile` (unmaintained); `lru` 0.17.0, `memmap2` 0.6.2 (unsound) |
+
+**Exposure note.** The project's lockfile pins these only for tests. However, the Holonix
+`holochain` 0.7.1 **binary** that the launcher runs is built from upstream's own
+lockfile, and very likely contains the same `quinn-proto` and `libsqlite3-sys` versions.
+In development, the conductor talks only to project-owned loopback peers, and the
+namespace runs have no external network, so remote-peer exposure is minimal. This needs
+an upstream fix or upgrade before any real network use. None of these were introduced
+by M3: the crate versions are unchanged since M1.
 
 Flagged for the licence review:
 
@@ -100,6 +126,10 @@ Removed from the scaffold default: `@holochain/hc-spin`, `concurrently`, `get-po
 
 No web fonts (system font stacks only), no icon fonts (23 inline SVG paths written for this
 project), no CDN resources. The favicon is a local SVG written for this project.
+
+### 3.4 Milestone 3 npm changes
+
+None. No npm package was added, removed or upgraded. `npm audit`: see the M3 report.
 
 ## 4. Regenerating
 

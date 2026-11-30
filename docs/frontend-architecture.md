@@ -1,4 +1,4 @@
-# Frontend architecture (Milestone 2)
+# Frontend architecture (Milestone 3)
 
 React 19.3 + strict TypeScript 6.0 + Vite 8, GrapesJS core 0.23.9 as the editing engine.
 No router, state or UI library: the platform and React cover what M2 needs.
@@ -36,23 +36,37 @@ shared/ (repo root)        app-errors · launcher-api · csp   (used by UI, laun
 
 ```
 template / pasted JSON ──► validateProject ──► ValidatedProject ──► editor.loadProjectData
-                                                                          │ (user edits;
-                                                                          │  runtime guards)
-editor.getProjectData() ──► validateProject ──► snapshot (workspace) / JSON dialog
+saved revision (launcher, re-validated) ──► validateProject ──┘          │ (user edits;
+                                                                         │  runtime guards)
+editor.getProjectData() ──► validateProject ──► snapshot ──► SaveController ──► ProjectRepository
+                                                  │                              (holochain.ts)
+                         contentKey(name, JSON, image digests) ─► dirty vs last confirmed save
+image file ──► prepareImage (size, sniff, decode, SHA-256) ──► AssetRepository.put ──► AssetRegistry
+                                                    (blob: URL + canvas-only CSS; JSON gets the digest)
 ```
+
+- `ui/src/domain/holochain.ts` is the only file that knows about the launcher endpoints.
+  Screens and the editor use the repository interfaces (`types.ts`) and the save state
+  machine (`editor/saveController.ts`, unit-tested without React).
+- Never-saved websites are temporary workspaces with a pre-chosen `siteId`. The first
+  confirmed save converts one in place, without remounting the editor (undo history is
+  kept), and changes the address to `/sites/<id>`.
 
 ## State that the UI shows (never guessed)
 
 | State | Shown as |
 |---|---|
-| Unsaved changes | status bar "Unsaved changes" (from the undo history); `beforeunload` warning |
-| Temporary workspace | toolbar badge "Temporary · not saved"; status "Storage: temporary workspace in this tab (not saved to Holochain)"; dashboard section "Temporary workspaces · Not saved" |
-| Holochain available | "Local Holochain connected" (session valid and conductor running) |
-| Holochain unavailable | "Local Holochain unavailable" (no launcher), "Not connected to Holochain" (launcher present, no session), "Local Holochain not ready", "Connection ended" |
-| Validation errors | JSON dialog: "Not applied …" + plain explanation per issue; inspector field errors |
-| Unsupported operations | Save to Holochain / Export / Publish are `aria-disabled` but focusable; activating them states the milestone in which they arrive |
+| Never saved | Badge "Temporary · not saved"; status "Storage: not saved yet (only in this window)"; dashboard section "Not saved yet" |
+| Saved | Badge "Saved in your local Holochain"; status "Storage: private, in your local Holochain · last saved HH:MM:SS"; changes "All changes saved" only when the content equals the last **confirmed** save |
+| Unsaved changes | "Unsaved changes"; leave dialog (Stay / Leave without saving / Save and leave); `beforeunload` warning; also while a save is unconfirmed |
+| Saving / saved | "Saving…" then "Saved to your local Holochain at HH:MM:SS" (only after confirmation) |
+| Save problems | Floating notice with the catalogue message and "Your changes are still here": **stale** (Save mine as the newest version / Discard mine and load the latest), **not confirmed** (Check and save again: re-sends the same operation), **failed** (Try again or Reconnect) |
+| Holochain connection | "Local Holochain connected" / "unavailable" / "not ready" / "Connection ended"; in the editor, a notice with **Reconnect** (paste a new launch link; edits kept) |
+| Saved websites | Loaded from the owner's chain: "Loading…", error with "Try again", empty-state guidance, or cards with the last-saved time and version count. When not connected: "Not connected… Nothing is shown rather than guessing." |
+| Images | Inspector: choose/replace/remove; "Image stored in your local Holochain"; refusals use the catalogue (`UNSUPPORTED_MEDIA`, `OVERSIZED`); "already stored, so no new copy was made" for duplicates |
+| Unsupported operations | Export and Publish are `aria-disabled` but focusable and state the milestone. Deleting websites is omitted, with a note that it would not erase history |
 
-The temporary workspace is created **only** by an explicit "Create website" action. It is
+A temporary workspace is created **only** by an explicit "Create website" action. It is
 never a fallback when Holochain is unavailable, and it is never described as saved.
 
 ## Accessibility

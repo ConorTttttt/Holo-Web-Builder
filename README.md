@@ -3,12 +3,19 @@
 A local-first, no-code static website builder built on Holochain. **Private, unreleased,
 not production-ready.** No project licence has been selected yet (see `DECISIONS.md`, D07).
 
-**Current state: Milestone 2, visual editor foundation.** There is a React application
+**Current state: Milestone 3, private persistence.** There is a React application
 (welcome, dashboard, settings) with a three-panel visual editor built on GrapesJS core,
 plus a **development-only** launcher that connects the UI to a real local Holochain
-conductor. **Websites are not saved yet:** the editor runs in clearly labelled
-*temporary* workspaces. Saving to Holochain is Milestone 3. Verified results:
-[`docs/milestone-reports/`](docs/milestone-reports/).
+conductor.
+
+Websites are **saved privately on your own Holochain source chain**: they are private
+entries, readable only by your conductor. The app supports:
+- explicit Save (Ctrl+S) with conflict detection;
+- your own images (PNG, JPEG, WebP or GIF, up to 1 MiB, deduplicated);
+- revision history and restore, which never deletes anything.
+
+It works without internet access. Export and publishing come later (Milestones 4–5).
+Verified results: [`docs/milestone-reports/`](docs/milestone-reports/).
 
 Specification: [`START_HERE.md`](START_HERE.md), [`DESIGN_BRIEF.md`](DESIGN_BRIEF.md),
 [`DECISIONS.md`](DECISIONS.md), [`CLAUDE_CODE_PROMPT.md`](CLAUDE_CODE_PROMPT.md).
@@ -44,13 +51,22 @@ Prefix every command with `nix develop -c`, or open a shell with `nix develop`.
 nix develop -c npm run dev:launcher
 ```
 
-This builds the hApp and the UI, starts a project-owned conductor (persistent data in
-`.dev/launcher/`) and a loopback bootstrap/relay server, and serves the app on
+This builds the hApp and the UI, starts a project-owned conductor and a loopback
+bootstrap/relay server, and serves the app on
 `http://127.0.0.1:<port>`. The terminal shows a **single-use launch link** (valid for
 2 minutes). Open it in a browser on this computer. Press **Enter** in the terminal for a
 new link (for example after reloading the page) and **Ctrl+C** to stop. Stopping revokes
 the session's signing access. Security design:
 [`docs/security/dev-launcher.md`](docs/security/dev-launcher.md).
+
+**Your saved websites** live in `.dev/dna-<DNA hash prefix>/`, one directory per
+application data format (DNA). A launcher built for a different DNA refuses another
+DNA's directory and never resets or deletes it
+([`docs/database-transition.md`](docs/database-transition.md)).
+- If the connection ends (for example after restarting the launcher), use
+  **Reconnect** in the app and paste a new launch link. Unsaved changes stay in the
+  window.
+- Reloading the page ends the session and loses unsaved changes. The app warns first.
 
 UI-only work without Holochain: `nix develop -c npm run dev:ui` (Vite dev server, no CSP;
 do not use it for security testing).
@@ -64,13 +80,16 @@ nix develop -c npm run build:happ        # zomes → WASM (reproducible, ADR 000
 nix develop -c npm test                  # build:happ + Sweettest (real in-process conductors)
 nix develop -c npm run typecheck         # strict TypeScript: scripts/, shared/, ui/
 nix develop -c npm run test:unit         # Vitest: errors, validation, round trip, launcher guards
-nix develop -c npm run test:e2e          # Playwright: editor, security, launcher (real conductor)
+nix develop -c npm run test:e2e          # Playwright: editor, security, launcher, persistence (real conductor)
+nix develop -c npm run test:contract     # repository contract against the real adapters + conductor
+nix develop -c node scripts/m3-perf.ts   # save/reopen/asset/restart timings and storage growth
+nix develop -c bash scripts/check-dna-reproducible.sh   # clean rebuild elsewhere → same DNA hash
 nix develop -c npm run smoke:m1          # real conductor + client smoke test (M1, hardened in M2)
 nix develop -c npm run auth:regression   # token-reuse/expiry/origin probes across restarts
 nix develop -c npm run lint:zomes        # clippy with the reproducible-build flags
 nix develop -c cargo fmt --all -- --check
 
-nix develop -c bash scripts/verify-m2.sh # everything above (+ network-isolated runs), logged
+nix develop -c bash scripts/verify-m3.sh # everything above (+ network-isolated runs), logged
 nix develop -c npm run dev:clean-runs    # delete disposable test-conductor data (keeps reports)
 ```
 
@@ -81,6 +100,9 @@ nix develop -c unshare --user --map-root-user --net bash -c 'ip link set lo up &
 # Chrome refuses to run as namespace root with its sandbox on, so drop back to your uid:
 nix develop -c unshare --user --map-root-user --net bash -c \
   "ip link set lo up && unshare --user --map-user=$(id -u) --map-group=$(id -g) bash -c 'cd ui && npx playwright test --project=launcher'"
+# Offline editing evidence (the first test proves external TCP and DNS fail):
+nix develop -c unshare --user --map-root-user --net bash -c \
+  "ip link set lo up && unshare --user --map-user=$(id -u) --map-group=$(id -g) bash -c 'cd ui && OPENWEB_EXPECT_OFFLINE=1 npx playwright test --project=persistence'"
 ```
 
 Always build zomes with `npm run build:zomes`/`build:happ`, never a bare `cargo build`
@@ -89,21 +111,24 @@ Always build zomes with `npm run build:zomes`/`build:happ`, never a bare `cargo 
 ## Repository layout
 
 ```
-dnas/site_builder/            DNA + integrity/coordinator zomes (+ Sweettest)
+dnas/site_builder/            DNA + integrity/coordinator zomes (+ Sweettest, test-only testkit coordinator)
 workdir/                      happ.yaml, web-happ.yaml (bundles are build outputs)
-shared/                       app-errors, launcher-api, csp (used by UI, launcher, scripts)
-scripts/launcher/             development launcher (dev only)
+shared/                       app-errors, launcher-api, csp, image-sniff (used by UI, launcher, scripts)
+scripts/launcher/             development launcher (dev only): guards, sessions, runtime, persistence endpoints
 scripts/lib/                  dev-runtime, app-auth-probe, secret-encodings
-scripts/*.ts|sh               build-zomes, m1-smoke, auth-regression, clean-test-runs, verify-m2
+scripts/*.ts|sh               build-zomes, m1-smoke, auth-regression, m3-perf, clean-test-runs,
+                              check-dna-reproducible, verify-m2, verify-m3
 ui/src/                       React app: screens, editor, project (schema + validation),
-                              domain (typed repositories), launcher client, ui primitives, styles
-ui/tests/                     e2e (Playwright), fixtures (valid + 30 malicious projects), screenshots script
+                              domain (repositories + Holochain adapters), editor save controller,
+                              launcher client, ui primitives, styles
+ui/tests/                     e2e (Playwright), contract (real adapters), fixtures (projects incl. 30
+                              malicious; images incl. hostile), screenshot scripts
 docs/                         architecture, frontend, editor integration, design system, schema,
                               security/, adr/, dependency inventory, reports, plan, upstream-drafts
 ```
 
 ## What is deliberately not implemented yet
 
-Saving websites to Holochain (M3), images/assets (M3), backup and static export (M4),
-publishing releases (M5), independent hosting (M6), desktop packaging. The UI shows these
-as unavailable and says when they arrive.
+Backup and static export (M4), publishing releases (M5), independent hosting (M6),
+desktop packaging, multiple pages, collaboration, deleting websites. The UI shows these as
+unavailable (or omits them) and says when they arrive.

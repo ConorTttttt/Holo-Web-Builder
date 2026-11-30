@@ -55,8 +55,24 @@ One GrapesJS type per schema type (`ow-*`). Each has a fixed tag, a `data-ow` ma
 - Read: `editor.getProjectData()` → `validateProject()` (JSON dialog, snapshots).
 - Round trip proven lossless and idempotent in jsdom (Vitest) and in Chrome (Playwright).
 
+- Replace (M3: restore / load latest): `loadProjectData` + `UndoManager.clear()`, then
+  `trigger("update")`; the canvas asset style is re-injected if a frame was rebuilt.
+
+## Images (M3)
+- An `ow-image` keeps its `div[role=img]` markup; the stored image is referenced by
+  `data-asset="<sha256>"`. The editor's `AssetRegistry` turns verified bytes into
+  same-origin `blob:` URLs and writes a canvas-only `<style id="ow-asset-css">` mapping
+  each digest to its URL (background, `aspect-ratio`). That style element is not part of
+  the project, is never saved and is restored after canvas frame reloads.
+- `storageManager: false` and `assetManager.upload: false` stay: GrapesJS never stores or
+  uploads anything itself. External drops remain refused.
+
 ## State
-- "Unsaved changes" comes from `UndoManager.hasUndo()`. GrapesJS's `getDirtyCount()` is
-  tied to its autosave timing and ignores edits made before its internal load flag is set.
+- Never-saved websites: "Unsaved changes" comes from `UndoManager.hasUndo()` (as in M2).
+- Saved websites (M3): dirty = the current `contentKey(name, validated JSON, image
+  digests)` differs from the last **confirmed** save (debounced 150 ms; undoing back to the
+  saved state clears it). GrapesJS's `getDirtyCount()` is not used (tied to its autosave).
+- Ctrl/Cmd+S: a GrapesJS keymap (`force`, `prevent`) inside the canvas and a window
+  listener elsewhere; overlapping saves are refused by the save controller.
 - Selection, undo/redo and device state come from editor events
   (`update component:* undo redo device:select`).
