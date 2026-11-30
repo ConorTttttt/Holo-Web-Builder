@@ -1,0 +1,286 @@
+/**
+ * OpenWeb Studio DEVELOPMENT LAUNCHER: development only, not the production
+ * desktop security architecture (docs/security/dev-launcher.md, ADR 0007).
+ *
+ * Serves the built UI and a small JSON API on 127.0.0.1 only, and owns a
+ * project-owned Holochain conductor with persistent data in .dev/launcher/.
+ *
+ * Usage: node scripts/launcher/main.ts [--port N]
+ *   Prints a single-use launch link (valid 120 s) to this terminal.
+ *   Press Enter for a new link. Ctrl+C stops everything and revokes signing.
+ *
+ * Machine-readable stdout lines (for tests): LAUNCHER_LISTENING <origin>,
+ * LAUNCH_URL <url>, CONDUCTOR_READY, CONDUCTOR_FAILED <code>.
+ */
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { createInterface } from "node:readline";
+import { appError, classifyError, formatForLog, type AppError } from "../../shared/app-errors.ts";
+import { SECURITY_HEADERS } from "../../shared/csp.ts";
+import {
+  API_PATHS,
+  MAX_API_BODY_BYTES,
+  TOKEN_PATTERN,
+  type ApiResponse,
+  type LauncherStatus,
+  type SessionResponse,
+} from "../../shared/launcher-api.ts";
+import { onShutdown } from "../lib/dev-runtime.ts";
+import { admit, bearerToken, launcherOrigin, resolveStatic } from "./http-guard.ts";
+import { ALLOWED_FUNCTIONS, HolochainRuntime } from "./holochain-runtime.ts";
+import { SESSION_IDLE_MS, SessionStore } from "./sessions.ts";
+
+const ROOT = path.resolve(import.meta.dirname, "..", "..");
+const UI_DIST = path.join(ROOT, "ui", "dist");
+const HAPP = path.join(ROOT, "workdir", "openweb_studio.happ");
+const STATE_DIR = path.join(ROOT, ".dev", "launcher");
+
+const CONTENT_TYPES: Readonly<Record<string, string>> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".json": "application/json",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+function parsePort(argv: string[]): number {
+  const i = argv.indexOf("--port");
+  if (i === -1) return 0;
+  const n = Number.parseInt(argv[i + 1] ?? "", 10);
+  if (!Number.isInteger(n) || n < 1024 || n > 65535) throw new Error("--port must be 1024..65535");
+  return n;
+}
+
+/** Snapshot the UI build so the server never maps request paths onto the filesystem. */
+function snapshotDist(): Set<string> {
+  const out = new Set<string>();
+  const walk = (dir: string, rel: string): void => {
+    for (const name of readdirSync(dir)) {
+      if (name.startsWith(".")) continue;
+      const abs = path.join(dir, name);
+      const r = rel === "" ? name : `${rel}/${name}`;
+      if (statSync(abs).isDirectory()) walk(abs, r);
+      else if (path.extname(name) in CONTENT_TYPES) out.add(r);
+    }
+  };
+  walk(UI_DIST, "");
+  return out;
+}
+
+async function main(): Promise<void> {
+  if (!existsSync(path.join(UI_DIST, "index.html"))) throw new Error("ui/dist is missing: run `npm run build --workspace ui`");
+  if (!existsSync(HAPP)) throw new Error("workdir/openweb_studio.happ is missing: run `npm run build:happ`");
+  mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
+  const logFile = path.join(STATE_DIR, "launcher.log");
+  /** Safe log: fixed phrases and formatForLog() output only. Never secrets or raw errors. */
+  const log = (line: string): void => {
+    const l = `${new Date().toISOString()} ${line}`;
+    appendFileSync(logFile, l + "\n", { mode: 0o600 });
+    console.log(`[launcher] ${line}`);
+  };
+
+  const files = snapshotDist();
+  const sessions = new SessionStore();
+  const runtime = new HolochainRuntime({ dir: STATE_DIR, happ: HAPP, log });
+  let port = parsePort(process.argv);
+
+  const headers = (extra: Record<string, string>): Record<string, string> => ({ ...SECURITY_HEADERS, "Cache-Control": "no-store", ...extra });
+  const sendJson = <T>(res: ServerResponse, status: number, body: ApiResponse<T>): void => {
+    const text = JSON.stringify(body);
+    res.writeHead(status, headers({ "Content-Type": "application/json; charset=utf-8", "Content-Length": String(Buffer.byteLength(text)) }));
+    res.end(text);
+  };
+  const sendError = (res: ServerResponse, status: number, error: AppError): void => sendJson(res, status, { ok: false, error });
+
+  const readBody = (req: IncomingMessage): Promise<unknown> =>
+    new Promise((resolve, reject) => {
+      let size = 0;
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => {
+        size += c.length;
+        if (size > MAX_API_BODY_BYTES) {
+          reject(new Error("OVERSIZED"));
+          req.destroy();
+        } else chunks.push(c);
+      });
+      req.on("end", () => {
+        try {
+          resolve(size === 0 ? {} : (JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown));
+        } catch {
+          reject(new Error("INVALID"));
+        }
+      });
+      req.on("error", reject);
+    });
+
+  const status = (): LauncherStatus => ({
+    launcher: "development",
+    conductor: runtime.state,
+    network: "loopback-isolated",
+    appInstalled: runtime.appInstalled,
+    allowedFunctions: ALLOWED_FUNCTIONS.map(([z, f]) => `${z}.${f}`),
+    projectPersistence: "not-available",
+  });
+
+  async function handleApi(req: IncomingMessage, res: ServerResponse, urlPath: string): Promise<void> {
+    let body: unknown;
+    try {
+      body = await readBody(req);
+    } catch (e) {
+      const code = e instanceof Error && e.message === "OVERSIZED" ? "OVERSIZED" : "INVALID_INPUT";
+      sendError(res, code === "OVERSIZED" ? 413 : 400, appError(code));
+      return;
+    }
+
+    if (urlPath === API_PATHS.session) {
+      const secret = typeof body === "object" && body !== null ? (body as Record<string, unknown>)["launchSecret"] : undefined;
+      if (typeof secret !== "string" || !TOKEN_PATTERN.test(secret)) {
+        sendError(res, 400, appError("INVALID_INPUT", { operation: "session.create" }));
+        return;
+      }
+      const token = sessions.exchange(secret);
+      if (token === null) {
+        log("launch link rejected (invalid, expired or already used)");
+        sendError(res, 401, appError("LAUNCH_LINK_INVALID", { operation: "session.create" }));
+        return;
+      }
+      log("browser session established (previous session, if any, ended)");
+      sendJson<SessionResponse>(res, 200, { ok: true, value: { sessionToken: token, idleTimeoutSeconds: SESSION_IDLE_MS / 1000 } });
+      return;
+    }
+
+    const check = sessions.check(bearerToken(req.headers.authorization));
+    if (check !== "valid") {
+      sendError(res, 401, appError(check === "expired" ? "SESSION_EXPIRED" : "SESSION_REQUIRED"));
+      return;
+    }
+    switch (urlPath) {
+      case API_PATHS.status:
+        sendJson(res, 200, { ok: true, value: status() });
+        return;
+      case API_PATHS.ping: {
+        if (runtime.state === "starting") {
+          sendError(res, 503, appError("CONDUCTOR_STARTING", { operation: "zome.ping" }));
+          return;
+        }
+        const r = await runtime.ping();
+        if (r.ok) sendJson(res, 200, r);
+        else sendError(res, r.error.code === "CONDUCTOR_UNAVAILABLE" ? 503 : 502, r.error);
+        return;
+      }
+      case API_PATHS.sessionEnd:
+        sessions.end();
+        log("browser session ended by the UI");
+        sendJson(res, 200, { ok: true, value: null });
+        return;
+      default:
+        sendError(res, 404, appError("NOT_FOUND"));
+    }
+  }
+
+  function handleStatic(req: IncomingMessage, res: ServerResponse, urlPath: string): void {
+    const rel = resolveStatic(urlPath, files);
+    if (rel === undefined) {
+      res.writeHead(404, headers({ "Content-Type": "text/plain; charset=utf-8" }));
+      res.end("Not found");
+      return;
+    }
+    const data = readFileSync(path.join(UI_DIST, rel));
+    const type = CONTENT_TYPES[path.extname(rel)] ?? "application/octet-stream";
+    res.writeHead(200, headers({ "Content-Type": type, "Content-Length": String(data.length) }));
+    res.end(req.method === "HEAD" ? undefined : data);
+  }
+
+  const server = createServer({ maxHeaderSize: 8192, requestTimeout: 30_000 }, (req, res) => {
+    let urlPath = "/";
+    try {
+      urlPath = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+    } catch {
+      sendError(res, 400, appError("INVALID_INPUT"));
+      return;
+    }
+    const decision = admit(
+      {
+        method: req.method,
+        path: urlPath,
+        host: req.headers.host,
+        origin: req.headers.origin,
+        contentType: req.headers["content-type"],
+        secFetchSite: typeof req.headers["sec-fetch-site"] === "string" ? req.headers["sec-fetch-site"] : undefined,
+      },
+      port,
+    );
+    if (!decision.allow) {
+      if (urlPath.startsWith("/api/")) log(`refused API request: ${decision.code} (HTTP ${decision.status})`);
+      sendError(res, decision.status, appError(decision.code));
+      return;
+    }
+    if (decision.kind === "static") {
+      handleStatic(req, res, urlPath);
+      return;
+    }
+    handleApi(req, res, urlPath).catch((e: unknown) => {
+      log(`API handler error: ${formatForLog(classifyError(e, "launcher.status"))}`);
+      if (!res.headersSent) sendError(res, 500, appError("INTERNAL"));
+    });
+  });
+  server.on("clientError", (_e, socket) => socket.destroy());
+
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", () => resolve());
+  });
+  const addr = server.address();
+  if (addr === null || typeof addr === "string") throw new Error("no address");
+  port = addr.port;
+  const origin = launcherOrigin(port);
+
+  const printLaunchLink = (): void => {
+    const secret = sessions.issueLaunchSecret();
+    // Terminal only (never the log file). Fragment: not sent to servers or in Referer.
+    console.log(`LAUNCH_URL ${origin}/#launch=${secret}`);
+  };
+
+  console.log("");
+  console.log("  OpenWeb Studio — DEVELOPMENT LAUNCHER (not for production use)");
+  console.log(`  Listening on ${origin} (loopback only). Holochain: isolated, project-owned network.`);
+  console.log("  Open the launch link below in a browser on this computer. It works once and expires in 2 minutes.");
+  console.log("  Press Enter for a new link. Press Ctrl+C to stop (signing access is revoked on stop).");
+  console.log("");
+  console.log(`LAUNCHER_LISTENING ${origin}`);
+  log(`listening on ${origin}`);
+  printLaunchLink();
+
+  if (process.stdin.readable) {
+    createInterface({ input: process.stdin }).on("line", () => printLaunchLink());
+  }
+
+  onShutdown(async () => {
+    log("shutting down: ending sessions, revoking signing capability, stopping conductor");
+    sessions.endAll();
+    server.close();
+    const { revoked } = await runtime.stop();
+    console.log(`LAUNCHER_STOPPED revoked=${revoked}`);
+  });
+
+  try {
+    await runtime.start();
+    console.log("CONDUCTOR_READY");
+  } catch (e) {
+    runtime.state = "failed";
+    const ae = classifyError(e, "admin.connect");
+    log(`Holochain failed to start: ${formatForLog(ae)} (see .dev/launcher/c/conductor.log)`);
+    console.log(`CONDUCTOR_FAILED ${ae.code}`);
+  }
+}
+
+main().catch((e: unknown) => {
+  // Startup configuration errors are our own fixed strings, not conductor output.
+  console.error(`LAUNCHER ERROR: ${e instanceof Error && /^(ui\/dist|workdir|--port)/.test(e.message) ? e.message : formatForLog(classifyError(e, "launcher.status"))}`);
+  process.exit(1);
+});

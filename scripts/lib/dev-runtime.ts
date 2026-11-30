@@ -70,10 +70,30 @@ export function killAll(): void {
   }
 }
 process.on("exit", killAll);
+
+let shutdownHook: (() => Promise<void>) | null = null;
+let shuttingDown = false;
+/**
+ * Register an async cleanup (e.g. revoking signing capabilities) to run on
+ * SIGINT/SIGTERM before child processes are killed. Bounded to 20 s.
+ */
+export function onShutdown(fn: () => Promise<void>): void {
+  shutdownHook = fn;
+}
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, () => {
-    killAll();
-    process.exit(130);
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const done = (): void => {
+      killAll();
+      process.exit(130);
+    };
+    if (shutdownHook === null) {
+      done();
+      return;
+    }
+    setTimeout(done, 20_000).unref();
+    shutdownHook().then(done, done);
   });
 }
 
