@@ -1,0 +1,840 @@
+# Generated from Cargo.lock via `cargo metadata --locked` (Milestone 1, 2026-11-30).
+# scope: wasm+test = in the normal/build dependency graph for wasm32 (upper bound; features not applied); test/build-only = Sweettest/native dev-dependencies.
+name	version	license	source	scope
+addr2line	0.27.1	Apache-2.0 OR MIT	registry	wasm+test
+adler2	2.0.1	0BSD OR MIT OR Apache-2.0	registry	wasm+test
+adler32	1.2.0	Zlib	registry	wasm+test
+aead	0.5.2	MIT OR Apache-2.0	registry	test/build-only
+aes	0.8.4	MIT OR Apache-2.0	registry	test/build-only
+aes	0.9.4	MIT OR Apache-2.0	registry	test/build-only
+aes-gcm	0.10.3	Apache-2.0 OR MIT	registry	test/build-only
+ahash	0.8.15	MIT OR Apache-2.0	registry	test/build-only
+aho-corasick	1.1.5	Unlicense OR MIT	registry	test/build-only
+allocator-api2	0.2.22	MIT OR Apache-2.0	registry	wasm+test
+android_system_properties	0.1.6	MIT OR Apache-2.0	registry	test/build-only
+ansi_term	0.12.1	MIT	registry	test/build-only
+anstream	1.0.0	MIT OR Apache-2.0	registry	test/build-only
+anstyle	1.0.14	MIT OR Apache-2.0	registry	test/build-only
+anstyle-parse	1.0.0	MIT OR Apache-2.0	registry	test/build-only
+anstyle-query	1.1.5	MIT OR Apache-2.0	registry	test/build-only
+anstyle-wincon	3.0.11	MIT OR Apache-2.0	registry	test/build-only
+anyhow	1.0.105	MIT OR Apache-2.0	registry	wasm+test
+arbitrary	1.5.0	MIT OR Apache-2.0	registry	wasm+test
+arc-swap	1.9.5	MIT OR Apache-2.0	registry	test/build-only
+arrayvec	0.7.9	MIT OR Apache-2.0	registry	wasm+test
+asn1-rs	0.7.2	MIT OR Apache-2.0	registry	test/build-only
+asn1-rs-derive	0.6.0	MIT OR Apache-2.0	registry	test/build-only
+asn1-rs-impl	0.2.0	MIT/Apache-2.0	registry	test/build-only
+async-channel	2.5.0	Apache-2.0 OR MIT	registry	test/build-only
+async-lock	3.5.0	Apache-2.0 OR MIT	registry	test/build-only
+async-recursion	1.2.0	MIT OR Apache-2.0	registry	test/build-only
+async-trait	0.1.92	MIT OR Apache-2.0	registry	test/build-only
+async_io_stream	0.3.3	Unlicense	registry	test/build-only
+atoi	2.0.0	MIT	registry	test/build-only
+atomic-waker	1.1.2	Apache-2.0 OR MIT	registry	test/build-only
+autocfg	1.5.1	Apache-2.0 OR MIT	registry	wasm+test
+aws-lc-rs	1.19.0	ISC AND (Apache-2.0 OR ISC)	registry	wasm+test
+aws-lc-sys	0.47.0	ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0)	registry	wasm+test
+axum	0.8.9	MIT	registry	test/build-only
+axum-core	0.5.6	MIT	registry	test/build-only
+axum-server	0.7.3	MIT	registry	test/build-only
+backon	1.6.0	Apache-2.0	registry	test/build-only
+backtrace	0.3.77	MIT OR Apache-2.0	registry	wasm+test
+base16ct	1.0.0	Apache-2.0 OR MIT	registry	test/build-only
+base64	0.22.1	MIT OR Apache-2.0	registry	wasm+test
+base64	0.23.1	MIT OR Apache-2.0	registry	wasm+test
+base64ct	1.8.3	Apache-2.0 OR MIT	registry	test/build-only
+bimap	0.6.3	Apache-2.0/MIT	registry	test/build-only
+bindgen	0.72.1	BSD-3-Clause	registry	test/build-only
+bit-set	0.11.1	Apache-2.0 OR MIT	registry	wasm+test
+bit-vec	0.10.2	Apache-2.0 OR MIT	registry	wasm+test
+bit-vec	0.9.1	Apache-2.0 OR MIT	registry	test/build-only
+bitflags	1.3.2	MIT/Apache-2.0	registry	wasm+test
+bitflags	2.13.2	MIT OR Apache-2.0	registry	wasm+test
+blake2b_simd	1.0.5	MIT	registry	wasm+test
+blake3	1.8.8	CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception	registry	test/build-only
+block-buffer	0.10.4	MIT OR Apache-2.0	registry	wasm+test
+block-buffer	0.12.1	MIT OR Apache-2.0	registry	test/build-only
+block2	0.6.2	MIT	registry	test/build-only
+borsh	1.8.1	MIT OR Apache-2.0	registry	wasm+test
+borsh-derive	1.8.1	Apache-2.0	registry	wasm+test
+bs58	0.5.1	MIT/Apache-2.0	registry	test/build-only
+bumpalo	3.20.4	MIT OR Apache-2.0	registry	wasm+test
+bytecheck	0.8.3	MIT	registry	test/build-only
+bytecheck_derive	0.8.3	MIT	registry	test/build-only
+bytemuck	1.25.2	Zlib OR Apache-2.0 OR MIT	registry	test/build-only
+byteorder	1.5.0	Unlicense OR MIT	registry	wasm+test
+bytes	1.12.2	MIT	registry	wasm+test
+bytesize	2.7.0	Apache-2.0	registry	test/build-only
+bzip2	0.6.1	MIT OR Apache-2.0	registry	test/build-only
+cc	1.12.0	MIT OR Apache-2.0	registry	wasm+test
+cesu8	1.1.0	Apache-2.0/MIT	registry	test/build-only
+cexpr	0.6.0	Apache-2.0/MIT	registry	test/build-only
+cfg-if	1.0.5	MIT OR Apache-2.0	registry	wasm+test
+cfg_aliases	0.2.2	MIT	registry	wasm+test
+chacha20	0.10.2	MIT OR Apache-2.0	registry	wasm+test
+chrono	0.4.45	MIT OR Apache-2.0	registry	wasm+test
+cipher	0.4.4	MIT OR Apache-2.0	registry	test/build-only
+cipher	0.5.2	MIT OR Apache-2.0	registry	test/build-only
+clang-sys	1.9.1	Apache-2.0	registry	test/build-only
+clap	4.6.10	MIT OR Apache-2.0	registry	test/build-only
+clap_builder	4.6.10	MIT OR Apache-2.0	registry	test/build-only
+clap_derive	4.6.9	MIT OR Apache-2.0	registry	test/build-only
+clap_lex	1.1.2	MIT OR Apache-2.0	registry	test/build-only
+cmake	0.1.58	MIT OR Apache-2.0	registry	wasm+test
+cmov	0.5.4	Apache-2.0 OR MIT	registry	test/build-only
+cobs	0.3.0	MIT OR Apache-2.0	registry	test/build-only
+colorchoice	1.0.5	MIT OR Apache-2.0	registry	test/build-only
+colored	3.1.1	MPL-2.0	registry	wasm+test
+combine	4.6.9	MIT	registry	test/build-only
+concurrent-queue	2.5.0	Apache-2.0 OR MIT	registry	test/build-only
+const-oid	0.10.3	Apache-2.0 OR MIT	registry	test/build-only
+const-oid	0.9.6	Apache-2.0 OR MIT	registry	test/build-only
+constant_time_eq	0.4.2	CC0-1.0 OR MIT-0 OR Apache-2.0	registry	wasm+test
+constant_time_eq	0.6.2	CC0-1.0 OR MIT-0 OR Apache-2.0	registry	wasm+test
+convert_case	0.10.0	MIT	registry	wasm+test
+cordyceps	0.3.5	MIT	registry	test/build-only
+core-foundation	0.10.1	MIT OR Apache-2.0	registry	test/build-only
+core-foundation	0.9.4	MIT OR Apache-2.0	registry	test/build-only
+core-foundation-sys	0.8.7	MIT OR Apache-2.0	registry	test/build-only
+core_detect	1.0.0	MIT/Apache-2.0	registry	wasm+test
+corosensei	0.3.4	MIT OR Apache-2.0	registry	test/build-only
+cpubits	0.1.1	MIT OR Apache-2.0	registry	test/build-only
+cpufeatures	0.2.17	MIT OR Apache-2.0	registry	test/build-only
+cpufeatures	0.3.1	MIT OR Apache-2.0	registry	test/build-only
+cranelift-assembler-x64	0.129.2	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+cranelift-assembler-x64-meta	0.129.2	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+cranelift-bforest	0.129.1	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+cranelift-bitset	0.129.1	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+cranelift-codegen	0.129.1	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+cranelift-codegen-meta	0.129.2	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+cranelift-codegen-shared	0.129.2	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+cranelift-control	0.129.2	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+cranelift-entity	0.129.1	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+cranelift-frontend	0.129.1	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+cranelift-isle	0.129.1	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+cranelift-srcgen	0.129.2	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+crc	3.4.0	MIT OR Apache-2.0	registry	test/build-only
+crc-catalog	2.5.0	MIT OR Apache-2.0	registry	test/build-only
+crc32fast	1.5.6	MIT OR Apache-2.0	registry	wasm+test
+cron	0.15.0	MIT OR Apache-2.0	registry	test/build-only
+crossbeam-channel	0.5.17	MIT OR Apache-2.0	registry	test/build-only
+crossbeam-deque	0.8.8	MIT OR Apache-2.0	registry	test/build-only
+crossbeam-epoch	0.9.21	MIT OR Apache-2.0	registry	test/build-only
+crossbeam-queue	0.3.14	MIT OR Apache-2.0	registry	test/build-only
+crossbeam-utils	0.8.23	MIT OR Apache-2.0	registry	test/build-only
+crypto-common	0.1.7	MIT OR Apache-2.0	registry	wasm+test
+crypto-common	0.2.2	MIT OR Apache-2.0	registry	test/build-only
+ctr	0.9.2	MIT OR Apache-2.0	registry	test/build-only
+ctrlc	3.5.3	MIT/Apache-2.0	registry	test/build-only
+ctutils	0.4.8	Apache-2.0 OR MIT	registry	test/build-only
+curve25519-dalek	4.1.3	BSD-3-Clause	registry	test/build-only
+curve25519-dalek	5.1.0	BSD-3-Clause	registry	test/build-only
+curve25519-dalek-derive	0.1.1	MIT/Apache-2.0	registry	test/build-only
+darling	0.20.11	MIT	registry	wasm+test
+darling	0.21.3	MIT	registry	wasm+test
+darling	0.24.1	MIT	registry	test/build-only
+darling_core	0.20.11	MIT	registry	wasm+test
+darling_core	0.21.3	MIT	registry	wasm+test
+darling_core	0.24.1	MIT	registry	test/build-only
+darling_macro	0.20.11	MIT	registry	wasm+test
+darling_macro	0.21.3	MIT	registry	wasm+test
+darling_macro	0.24.1	MIT	registry	test/build-only
+dary_heap	0.3.9	MIT OR Apache-2.0	registry	wasm+test
+dashmap	6.2.1	MIT	registry	test/build-only
+data-encoding	2.11.1	MIT	registry	test/build-only
+data-encoding-macro	0.1.21	MIT	registry	test/build-only
+data-encoding-macro-internal	0.1.19	MIT	registry	test/build-only
+deflate64	0.1.12	MIT	registry	test/build-only
+der	0.7.10	Apache-2.0 OR MIT	registry	test/build-only
+der	0.8.3	Apache-2.0 OR MIT	registry	test/build-only
+der-parser	10.0.0	MIT OR Apache-2.0	registry	test/build-only
+deranged	0.5.9	MIT OR Apache-2.0	registry	test/build-only
+derive_arbitrary	1.5.0	MIT OR Apache-2.0	registry	wasm+test
+derive_builder	0.20.2	MIT OR Apache-2.0	registry	wasm+test
+derive_builder_core	0.20.2	MIT OR Apache-2.0	registry	wasm+test
+derive_builder_macro	0.20.2	MIT OR Apache-2.0	registry	wasm+test
+derive_more	2.1.1	MIT	registry	wasm+test
+derive_more-impl	2.1.1	MIT	registry	wasm+test
+diatomic-waker	0.2.3	MIT OR Apache-2.0	registry	test/build-only
+diff	0.1.13	MIT OR Apache-2.0	registry	test/build-only
+digest	0.10.7	MIT OR Apache-2.0	registry	wasm+test
+digest	0.11.3	MIT OR Apache-2.0	registry	test/build-only
+dirs	6.0.0	MIT OR Apache-2.0	registry	test/build-only
+dirs-sys	0.5.0	MIT OR Apache-2.0	registry	test/build-only
+dispatch2	0.3.1	Zlib OR Apache-2.0 OR MIT	registry	test/build-only
+displaydoc	0.2.7	MIT OR Apache-2.0	registry	wasm+test
+dlopen2	0.8.2	MIT	registry	test/build-only
+dotenvy	0.15.7	MIT	registry	test/build-only
+downcast	0.11.0	MIT	registry	test/build-only
+dunce	1.0.5	CC0-1.0 OR MIT-0 OR Apache-2.0	registry	wasm+test
+dyn-clone	1.0.20	MIT OR Apache-2.0	registry	wasm+test
+ed25519	2.2.3	Apache-2.0 OR MIT	registry	test/build-only
+ed25519	3.0.0	Apache-2.0 OR MIT	registry	test/build-only
+ed25519-dalek	2.2.0	BSD-3-Clause	registry	test/build-only
+ed25519-dalek	3.0.0	BSD-3-Clause	registry	test/build-only
+either	1.19.0	MIT OR Apache-2.0	registry	wasm+test
+embedded-io	0.4.0	MIT OR Apache-2.0	registry	test/build-only
+embedded-io	0.6.1	MIT OR Apache-2.0	registry	test/build-only
+enum-assoc	1.4.2	MIT OR Apache-2.0	registry	test/build-only
+enum-iterator	2.3.0	0BSD	registry	test/build-only
+enum-iterator-derive	1.5.0	0BSD	registry	test/build-only
+enumset	1.1.15	MIT/Apache-2.0	registry	test/build-only
+enumset_derive	0.15.1	MIT/Apache-2.0	registry	test/build-only
+env_filter	2.1.0	MIT OR Apache-2.0	registry	test/build-only
+env_logger	0.11.12	MIT OR Apache-2.0	registry	test/build-only
+equivalent	1.0.3	Apache-2.0 OR MIT	registry	wasm+test
+errno	0.3.15	MIT OR Apache-2.0	registry	test/build-only
+etcetera	0.11.0	MIT OR Apache-2.0	registry	test/build-only
+event-listener	5.4.2	Apache-2.0 OR MIT	registry	test/build-only
+event-listener-strategy	0.5.4	Apache-2.0 OR MIT	registry	test/build-only
+fallible-iterator	0.3.0	MIT/Apache-2.0	registry	test/build-only
+fallible-streaming-iterator	0.1.9	MIT/Apache-2.0	registry	test/build-only
+fastrand	2.5.0	Apache-2.0 OR MIT	registry	wasm+test
+fiat-crypto	0.2.9	MIT OR Apache-2.0 OR BSD-1-Clause	registry	test/build-only
+fiat-crypto	0.3.0	MIT OR Apache-2.0 OR BSD-1-Clause	registry	test/build-only
+filetime	0.2.30	MIT/Apache-2.0	registry	wasm+test
+find-msvc-tools	0.1.16	MIT OR Apache-2.0	registry	wasm+test
+fixedbitset	0.5.9	MIT OR Apache-2.0	registry	test/build-only
+fixt	0.7.1	Apache-2.0	registry	wasm+test
+flate2	1.1.11	MIT OR Apache-2.0	registry	wasm+test
+flume	0.12.0	Apache-2.0/MIT	registry	test/build-only
+fnv	1.0.7	Apache-2.0 / MIT	registry	wasm+test
+foldhash	0.1.5	Zlib	registry	test/build-only
+foldhash	0.2.0	Zlib	registry	wasm+test
+form_urlencoded	1.2.3	MIT OR Apache-2.0	registry	wasm+test
+fragile	2.1.0	Apache-2.0	registry	test/build-only
+fs-err	3.3.2	MIT OR Apache-2.0	registry	test/build-only
+fs_extra	1.3.0	MIT	registry	wasm+test
+futures	0.3.34	MIT OR Apache-2.0	registry	wasm+test
+futures-buffered	0.2.14	MIT	registry	test/build-only
+futures-channel	0.3.34	MIT OR Apache-2.0	registry	wasm+test
+futures-core	0.3.34	MIT OR Apache-2.0	registry	wasm+test
+futures-executor	0.3.34	MIT OR Apache-2.0	registry	wasm+test
+futures-intrusive	0.5.0	MIT OR Apache-2.0	registry	test/build-only
+futures-io	0.3.34	MIT OR Apache-2.0	registry	wasm+test
+futures-lite	2.6.1	Apache-2.0 OR MIT	registry	test/build-only
+futures-macro	0.3.34	MIT OR Apache-2.0	registry	wasm+test
+futures-sink	0.3.34	MIT OR Apache-2.0	registry	wasm+test
+futures-task	0.3.34	MIT OR Apache-2.0	registry	wasm+test
+futures-util	0.3.34	MIT OR Apache-2.0	registry	wasm+test
+generator	0.8.13	MIT/Apache-2.0	registry	test/build-only
+generic-array	0.14.7	MIT	registry	wasm+test
+getrandom	0.2.17	MIT OR Apache-2.0	registry	wasm+test
+getrandom	0.3.4	MIT OR Apache-2.0	registry	wasm+test
+getrandom	0.4.3	MIT OR Apache-2.0	registry	wasm+test
+ghash	0.5.1	Apache-2.0 OR MIT	registry	test/build-only
+gimli	0.33.0	MIT OR Apache-2.0	registry	test/build-only
+gimli	0.34.0	MIT OR Apache-2.0	registry	wasm+test
+glob	0.3.4	MIT OR Apache-2.0	registry	test/build-only
+gloo-timers	0.3.0	MIT OR Apache-2.0	registry	test/build-only
+h2	0.4.21	MIT	registry	test/build-only
+hashbrown	0.12.3	MIT OR Apache-2.0	registry	test/build-only
+hashbrown	0.14.5	MIT OR Apache-2.0	registry	test/build-only
+hashbrown	0.15.5	MIT OR Apache-2.0	registry	test/build-only
+hashbrown	0.16.1	MIT OR Apache-2.0	registry	wasm+test
+hashbrown	0.17.2	MIT OR Apache-2.0	registry	wasm+test
+hashlink	0.10.0	MIT OR Apache-2.0	registry	test/build-only
+hashlink	0.11.1	MIT OR Apache-2.0	registry	test/build-only
+hc_seed_bundle	0.7.1	MIT OR Apache-2.0	registry	test/build-only
+hdi	0.8.1	CAL-1.0	registry	wasm+test
+hdk	0.7.1	CAL-1.0	registry	wasm+test
+hdk_derive	0.7.1	Apache-2.0	registry	wasm+test
+heck	0.5.0	MIT OR Apache-2.0	registry	wasm+test
+hermit-abi	0.5.3	MIT OR Apache-2.0	registry	test/build-only
+hex	0.4.3	MIT OR Apache-2.0	registry	test/build-only
+hex-literal	1.1.0	MIT OR Apache-2.0	registry	test/build-only
+hkdf	0.13.0	MIT OR Apache-2.0	registry	test/build-only
+hmac	0.13.0	MIT OR Apache-2.0	registry	test/build-only
+holo_hash	0.7.1	Apache-2.0	registry	wasm+test
+holochain	0.7.1	CAL-1.0	registry	test/build-only
+holochain_cascade	0.7.1	Apache-2.0	registry	test/build-only
+holochain_conductor_api	0.7.1	Apache-2.0	registry	test/build-only
+holochain_conductor_config	0.7.1	Apache-2.0	registry	test/build-only
+holochain_data	0.7.1	Apache-2.0	registry	test/build-only
+holochain_integrity_types	0.7.1	Apache-2.0	registry	wasm+test
+holochain_keystore	0.7.1	Apache-2.0	registry	test/build-only
+holochain_metrics	0.7.1	Apache-2.0	registry	test/build-only
+holochain_nonce	0.7.1	Apache-2.0	registry	wasm+test
+holochain_p2p	0.7.1	Apache-2.0	registry	test/build-only
+holochain_secure_primitive	0.7.1	Apache-2.0	registry	wasm+test
+holochain_serialized_bytes	0.0.57	Apache-2.0	registry	wasm+test
+holochain_serialized_bytes_derive	0.0.57	Apache-2.0	registry	wasm+test
+holochain_state	0.7.1	Apache-2.0	registry	test/build-only
+holochain_state_types	0.7.1	Apache-2.0	registry	test/build-only
+holochain_test_wasm_common	0.7.1	Apache-2.0	registry	test/build-only
+holochain_timestamp	0.7.1	Apache-2.0	registry	wasm+test
+holochain_trace	0.7.1	Apache-2.0	registry	test/build-only
+holochain_types	0.7.1	Apache-2.0	registry	test/build-only
+holochain_util	0.7.1	Apache-2.0	registry	wasm+test
+holochain_wasm_test_utils	0.7.1	Apache-2.0	registry	test/build-only
+holochain_wasmer_common	0.0.103	Apache-2.0	registry	wasm+test
+holochain_wasmer_guest	0.0.103	Apache-2.0	registry	wasm+test
+holochain_wasmer_host	0.0.103	Apache-2.0	registry	test/build-only
+holochain_websocket	0.7.1	Apache-2.0	registry	test/build-only
+holochain_zome_types	0.7.1	Apache-2.0	registry	wasm+test
+hostname	0.4.2	MIT	registry	test/build-only
+http	1.5.0	MIT OR Apache-2.0	registry	wasm+test
+http-body	1.1.0	MIT	registry	test/build-only
+http-body-util	0.1.5	MIT	registry	test/build-only
+httparse	1.10.1	MIT OR Apache-2.0	registry	wasm+test
+httpdate	1.0.3	MIT OR Apache-2.0	registry	test/build-only
+human-panic	2.0.8	MIT OR Apache-2.0	registry	test/build-only
+hybrid-array	0.4.15	MIT OR Apache-2.0	registry	test/build-only
+hyper	1.13.0	MIT	registry	test/build-only
+hyper-rustls	0.27.10	Apache-2.0 OR ISC OR MIT	registry	test/build-only
+hyper-util	0.1.21	MIT	registry	test/build-only
+iana-time-zone	0.1.65	MIT OR Apache-2.0	registry	test/build-only
+iana-time-zone-haiku	0.1.2	MIT OR Apache-2.0	registry	test/build-only
+icu_collections	2.4.0	Unicode-3.0	registry	wasm+test
+icu_locale_core	2.4.0	Unicode-3.0	registry	wasm+test
+icu_normalizer	2.4.0	Unicode-3.0	registry	wasm+test
+icu_normalizer_data	2.4.0	Unicode-3.0	registry	wasm+test
+icu_properties	2.4.0	Unicode-3.0	registry	wasm+test
+icu_properties_data	2.4.0	Unicode-3.0	registry	wasm+test
+icu_provider	2.4.0	Unicode-3.0	registry	wasm+test
+ident_case	1.0.1	MIT/Apache-2.0	registry	wasm+test
+identity-hash	0.1.0	Apache-2.0 OR MIT	registry	test/build-only
+idna	1.1.0	MIT OR Apache-2.0	registry	wasm+test
+idna_adapter	1.2.2	Apache-2.0 OR MIT	registry	wasm+test
+igd-next	0.18.0	MIT	registry	test/build-only
+indexmap	1.9.3	Apache-2.0 OR MIT	registry	test/build-only
+indexmap	2.14.2	Apache-2.0 OR MIT	registry	wasm+test
+inferno	0.12.8	CDDL-1.0	registry	test/build-only
+influxdb	0.8.0	MIT	registry	test/build-only
+inout	0.1.4	MIT OR Apache-2.0	registry	test/build-only
+inout	0.2.6	MIT OR Apache-2.0	registry	test/build-only
+ipconfig	0.3.4	MIT/Apache-2.0	registry	test/build-only
+ipnet	2.12.3	MIT OR Apache-2.0	registry	test/build-only
+iroh	1.5.0	MIT OR Apache-2.0	registry	test/build-only
+iroh-base	1.5.0	MIT OR Apache-2.0	registry	test/build-only
+iroh-dns	1.5.0	MIT OR Apache-2.0	registry	test/build-only
+iroh-metrics	1.0.3	MIT OR Apache-2.0	registry	test/build-only
+iroh-metrics-derive	1.0.1	MIT OR Apache-2.0	registry	test/build-only
+iroh-relay	1.5.0	MIT OR Apache-2.0	registry	test/build-only
+is_terminal_polyfill	1.70.2	MIT OR Apache-2.0	registry	test/build-only
+itertools	0.13.0	MIT OR Apache-2.0	registry	test/build-only
+itertools	0.14.0	MIT OR Apache-2.0	registry	test/build-only
+itertools	0.15.0	MIT OR Apache-2.0	registry	wasm+test
+itertools	0.8.2	MIT/Apache-2.0	registry	wasm+test
+itoa	1.0.19	MIT OR Apache-2.0	registry	wasm+test
+jiff	0.2.46	Unlicense OR MIT	registry	test/build-only
+jiff	1.0.3	Unlicense OR MIT	registry	test/build-only
+jiff-core	0.1.8	Unlicense OR MIT	registry	test/build-only
+jiff-core	1.0.2	Unlicense OR MIT	registry	test/build-only
+jiff-static	0.2.46	Unlicense OR MIT	registry	test/build-only
+jiff-static	1.0.3	Unlicense OR MIT	registry	test/build-only
+jiff-tzdb	0.1.10	Unlicense OR MIT	registry	test/build-only
+jiff-tzdb	1.0.0	Unlicense OR MIT	registry	test/build-only
+jiff-tzdb-platform	0.1.3	Unlicense OR MIT	registry	test/build-only
+jiff-tzdb-platform	1.0.0	Unlicense OR MIT	registry	test/build-only
+jni	0.21.1	MIT/Apache-2.0	registry	test/build-only
+jni	0.22.4	MIT OR Apache-2.0	registry	test/build-only
+jni-macros	0.22.4	MIT OR Apache-2.0	registry	test/build-only
+jni-sys	0.3.1	MIT OR Apache-2.0	registry	test/build-only
+jni-sys	0.4.1	MIT OR Apache-2.0	registry	test/build-only
+jni-sys-macros	0.4.1	MIT OR Apache-2.0	registry	test/build-only
+jobserver	0.1.35	MIT OR Apache-2.0	registry	wasm+test
+js-sys	0.3.107	MIT OR Apache-2.0	registry	wasm+test
+kitsune2	0.5.4	Apache-2.0	registry	test/build-only
+kitsune2_api	0.5.4	Apache-2.0	registry	wasm+test
+kitsune2_bootstrap_client	0.5.4	Apache-2.0	registry	test/build-only
+kitsune2_bootstrap_srv	0.5.4	Apache-2.0	registry	test/build-only
+kitsune2_core	0.5.4	Apache-2.0	registry	test/build-only
+kitsune2_dht	0.5.4	Apache-2.0	registry	test/build-only
+kitsune2_gossip	0.5.4	Apache-2.0	registry	test/build-only
+kitsune2_transport_iroh	0.5.4	Apache-2.0	registry	test/build-only
+lair_keystore	0.7.1	MIT OR Apache-2.0	registry	test/build-only
+lair_keystore_api	0.7.1	MIT OR Apache-2.0	registry	test/build-only
+lazy-regex	3.6.2	MIT	registry	test/build-only
+lazy-regex-proc_macros	3.6.2	MIT	registry	test/build-only
+lazy_static	1.5.1	MIT OR Apache-2.0	registry	wasm+test
+leb128	0.2.7	MIT OR Apache-2.0	registry	test/build-only
+leb128fmt	0.1.0	MIT OR Apache-2.0	registry	test/build-only
+libbz2-rs-sys	0.2.7	bzip2-1.0.6	registry	test/build-only
+libc	0.2.191	MIT OR Apache-2.0	registry	wasm+test
+libflate	2.3.2	MIT	registry	wasm+test
+libflate_lz77	2.3.0	MIT	registry	wasm+test
+libloading	0.8.9	ISC	registry	test/build-only
+libm	0.2.16	MIT	registry	test/build-only
+libredox	0.1.25	MIT	registry	test/build-only
+libsodium-sys-stable	1.24.6	MIT OR Apache-2.0	registry	wasm+test
+libsqlite3-sys	0.35.0	MIT	registry	test/build-only
+libunwind	1.3.3	MIT	registry	test/build-only
+libyaml-rs	0.3.0	MIT	registry	wasm+test
+linux-raw-sys	0.12.1	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	registry	test/build-only
+litemap	0.8.3	Unicode-3.0	registry	wasm+test
+lock_api	0.4.14	MIT OR Apache-2.0	registry	wasm+test
+log	0.4.35	MIT OR Apache-2.0	registry	wasm+test
+loom	0.7.3	MIT	registry	test/build-only
+lru	0.17.0	MIT	registry	test/build-only
+lru	0.18.5	MIT	registry	test/build-only
+lru	0.19.2	MIT	registry	test/build-only
+lru-slab	0.1.3	MIT OR Apache-2.0 OR Zlib	registry	test/build-only
+lzma-rust2	0.16.5	Apache-2.0	registry	test/build-only
+mac-addr	0.3.0	MIT	registry	test/build-only
+mach2	0.4.3	BSD-2-Clause OR MIT OR Apache-2.0	registry	test/build-only
+mach2	0.6.0	BSD-2-Clause OR MIT OR Apache-2.0	registry	test/build-only
+macho-unwind-info	0.5.0	MIT/Apache-2.0	registry	test/build-only
+matchers	0.2.0	MIT	registry	test/build-only
+matches	0.1.10	MIT	registry	test/build-only
+matchit	0.8.4	MIT AND BSD-3-Clause	registry	test/build-only
+md-5	0.11.0	MIT OR Apache-2.0	registry	test/build-only
+memchr	2.8.3	Unlicense OR MIT	registry	wasm+test
+memmap2	0.6.2	MIT OR Apache-2.0	registry	test/build-only
+memmap2	0.9.12	MIT OR Apache-2.0	registry	test/build-only
+memoffset	0.9.1	MIT	registry	test/build-only
+mime	0.3.18	MIT OR Apache-2.0	registry	test/build-only
+minimal-lexical	0.2.1	MIT/Apache-2.0	registry	test/build-only
+minisign-verify	0.3.0	MIT	registry	wasm+test
+miniz_oxide	0.9.1	MIT OR Zlib OR Apache-2.0	registry	wasm+test
+mio	1.2.5	MIT	registry	wasm+test
+mockall	0.13.1	MIT OR Apache-2.0	registry	test/build-only
+mockall_derive	0.13.1	MIT OR Apache-2.0	registry	test/build-only
+moka	0.12.16	(MIT OR Apache-2.0) AND Apache-2.0	registry	test/build-only
+more-asserts	0.3.1	Unlicense OR MIT OR Apache-2.0 OR CC0-1.0	registry	test/build-only
+mr_bundle	0.7.1	Apache-2.0	registry	test/build-only
+munge	0.4.7	MIT	registry	test/build-only
+munge_macro	0.4.7	MIT	registry	test/build-only
+must_future	0.1.2	Apache-2.0	registry	wasm+test
+n0-dns-resolver	0.1.1	MIT OR Apache-2.0	registry	test/build-only
+n0-error	1.0.3	MIT OR Apache-2.0	registry	test/build-only
+n0-error-macros	1.0.3	MIT OR Apache-2.0	registry	test/build-only
+n0-future	0.3.2	MIT OR Apache-2.0	registry	test/build-only
+n0-watcher	1.0.1	MIT OR Apache-2.0	registry	test/build-only
+nanoid	0.4.0	MIT	registry	test/build-only
+nanoid	0.5.0	MIT	registry	test/build-only
+ndk-context	0.1.1	MIT OR Apache-2.0	registry	test/build-only
+netdev	0.47.0	MIT	registry	test/build-only
+netlink-packet-core	0.9.0	MIT	registry	test/build-only
+netlink-packet-route	0.33.0	MIT	registry	test/build-only
+netlink-proto	0.13.0	MIT	registry	test/build-only
+netlink-sys	0.9.0	MIT	registry	test/build-only
+netwatch	0.20.2	MIT OR Apache-2.0	registry	test/build-only
+nix	0.32.0	MIT	registry	test/build-only
+no_std_io2	0.9.4	Apache-2.0 OR MIT	registry	wasm+test
+nom	7.1.3	MIT	registry	test/build-only
+noq	1.5.0	MIT OR Apache-2.0	registry	test/build-only
+noq-proto	1.5.0	MIT OR Apache-2.0	registry	test/build-only
+noq-udp	1.5.0	MIT OR Apache-2.0	registry	test/build-only
+ntapi	0.4.3	Apache-2.0 OR MIT	registry	test/build-only
+nu-ansi-term	0.50.3	MIT	registry	test/build-only
+num-bigint	0.4.8	MIT OR Apache-2.0	registry	test/build-only
+num-conv	0.2.2	MIT OR Apache-2.0	registry	test/build-only
+num-format	0.4.4	MIT/Apache-2.0	registry	test/build-only
+num-integer	0.1.47	MIT OR Apache-2.0	registry	test/build-only
+num-traits	0.2.19	MIT OR Apache-2.0	registry	wasm+test
+num_cpus	1.17.0	MIT OR Apache-2.0	registry	test/build-only
+num_enum	0.7.6	BSD-3-Clause OR MIT OR Apache-2.0	registry	test/build-only
+num_enum_derive	0.7.6	BSD-3-Clause OR MIT OR Apache-2.0	registry	test/build-only
+objc2	0.6.5	MIT	registry	test/build-only
+objc2-core-foundation	0.3.2	Zlib OR Apache-2.0 OR MIT	registry	test/build-only
+objc2-encode	4.1.0	MIT	registry	test/build-only
+objc2-io-kit	0.3.2	Zlib OR Apache-2.0 OR MIT	registry	test/build-only
+objc2-security	0.3.2	Zlib OR Apache-2.0 OR MIT	registry	test/build-only
+objc2-system-configuration	0.3.2	Zlib OR Apache-2.0 OR MIT	registry	test/build-only
+object	0.38.1	Apache-2.0 OR MIT	registry	test/build-only
+object	0.40.0	Apache-2.0 OR MIT	registry	wasm+test
+oid-registry	0.8.1	MIT OR Apache-2.0	registry	test/build-only
+once_cell	1.21.4	MIT OR Apache-2.0	registry	wasm+test
+once_cell_polyfill	1.70.2	MIT OR Apache-2.0	registry	test/build-only
+one_err	0.0.8	Apache-2.0	registry	test/build-only
+opaque-debug	0.3.1	MIT OR Apache-2.0	registry	test/build-only
+openssl-probe	0.2.2	MIT OR Apache-2.0	registry	test/build-only
+openssl-src	300.6.1+3.6.3	MIT/Apache-2.0	registry	test/build-only
+openssl-sys	0.9.118	MIT	registry	test/build-only
+opentelemetry	0.30.0	Apache-2.0	registry	test/build-only
+opentelemetry	0.31.0	Apache-2.0	registry	test/build-only
+opentelemetry-http	0.30.0	Apache-2.0	registry	test/build-only
+opentelemetry-otlp	0.30.0	Apache-2.0	registry	test/build-only
+opentelemetry-proto	0.30.0	Apache-2.0	registry	test/build-only
+opentelemetry_sdk	0.30.0	Apache-2.0	registry	test/build-only
+opentelemetry_sdk	0.31.0	Apache-2.0	registry	test/build-only
+option-ext	0.2.0	MPL-2.0	registry	test/build-only
+papaya	0.2.5	MIT	registry	test/build-only
+parking	2.2.1	Apache-2.0 OR MIT	registry	test/build-only
+parking_lot	0.12.5	MIT OR Apache-2.0	registry	wasm+test
+parking_lot_core	0.9.12	MIT OR Apache-2.0	registry	wasm+test
+paste	1.0.15	MIT OR Apache-2.0	registry	wasm+test
+pbkdf2	0.13.0	MIT OR Apache-2.0	registry	test/build-only
+pem	4.0.0	MIT	registry	test/build-only
+pem-rfc7468	1.0.0	Apache-2.0 OR MIT	registry	test/build-only
+percent-encoding	2.3.2	MIT OR Apache-2.0	registry	wasm+test
+pharos	0.5.3	Unlicense	registry	test/build-only
+pin-project	1.2.0	Apache-2.0 OR MIT	registry	test/build-only
+pin-project-internal	1.2.0	Apache-2.0 OR MIT	registry	test/build-only
+pin-project-lite	0.2.18	Apache-2.0 OR MIT	registry	wasm+test
+pin-utils	0.1.1	MIT OR Apache-2.0	registry	wasm+test
+pkcs8	0.10.2	Apache-2.0 OR MIT	registry	test/build-only
+pkcs8	0.11.0	Apache-2.0 OR MIT	registry	test/build-only
+pkg-config	0.3.34	MIT OR Apache-2.0	registry	wasm+test
+plist	1.10.5	MIT	registry	test/build-only
+polyval	0.6.2	Apache-2.0 OR MIT	registry	test/build-only
+portable-atomic	1.15.0	Apache-2.0 OR MIT	registry	test/build-only
+portable-atomic-util	0.2.8	Apache-2.0 OR MIT	registry	test/build-only
+portmapper	0.20.2	MIT OR Apache-2.0	registry	test/build-only
+postcard	1.2.0	MIT OR Apache-2.0	registry	test/build-only
+postcard-derive	0.2.3	MIT OR Apache-2.0	registry	test/build-only
+potential_utf	0.1.6	Unicode-3.0	registry	wasm+test
+powerfmt	0.2.1	MIT OR Apache-2.0	registry	test/build-only
+ppmd-rust	1.5.2	CC0-1.0 OR MIT-0	registry	test/build-only
+ppv-lite86	0.2.21	MIT OR Apache-2.0	registry	wasm+test
+predicates	3.1.4	MIT OR Apache-2.0	registry	test/build-only
+predicates-core	1.0.10	MIT OR Apache-2.0	registry	test/build-only
+predicates-tree	1.0.13	MIT OR Apache-2.0	registry	test/build-only
+pretty_assertions	1.4.1	MIT OR Apache-2.0	registry	test/build-only
+prettyplease	0.2.37	MIT OR Apache-2.0	registry	test/build-only
+proc-macro-crate	3.5.0	MIT OR Apache-2.0	registry	wasm+test
+proc-macro-error	1.0.4	MIT OR Apache-2.0	registry	wasm+test
+proc-macro-error-attr	1.0.4	MIT OR Apache-2.0	registry	wasm+test
+proc-macro-error-attr2	2.0.0	MIT OR Apache-2.0	registry	test/build-only
+proc-macro-error2	2.0.1	MIT OR Apache-2.0	registry	test/build-only
+proc-macro2	1.0.107	MIT OR Apache-2.0	registry	wasm+test
+proptest	1.12.0	MIT OR Apache-2.0	registry	wasm+test
+proptest-derive	0.5.1	MIT OR Apache-2.0	registry	wasm+test
+proptest-derive	0.9.0	MIT OR Apache-2.0	registry	wasm+test
+prost	0.13.5	Apache-2.0	registry	test/build-only
+prost	0.14.6	Apache-2.0	registry	wasm+test
+prost-derive	0.13.5	Apache-2.0	registry	test/build-only
+prost-derive	0.14.6	Apache-2.0	registry	wasm+test
+ptr_meta	0.3.2	MIT	registry	test/build-only
+ptr_meta_derive	0.3.2	MIT	registry	test/build-only
+quick-error	1.2.3	MIT/Apache-2.0	registry	wasm+test
+quick-xml	0.41.0	MIT	registry	test/build-only
+quick-xml	0.42.0	MIT	registry	test/build-only
+quinn	0.11.9	MIT OR Apache-2.0	registry	test/build-only
+quinn-proto	0.11.14	MIT OR Apache-2.0	registry	test/build-only
+quinn-udp	0.5.16	MIT OR Apache-2.0	registry	test/build-only
+quote	1.0.47	MIT OR Apache-2.0	registry	wasm+test
+r-efi	5.3.0	MIT OR Apache-2.0 OR LGPL-2.1-or-later	registry	test/build-only
+r-efi	6.0.0	MIT OR Apache-2.0 OR LGPL-2.1-or-later	registry	test/build-only
+rancor	0.1.3	MIT	registry	test/build-only
+rand	0.10.4	MIT OR Apache-2.0	registry	wasm+test
+rand	0.8.8	MIT OR Apache-2.0	registry	test/build-only
+rand	0.9.5	MIT OR Apache-2.0	registry	wasm+test
+rand-utf8	0.0.2	MIT/Apache-2.0	registry	test/build-only
+rand_chacha	0.3.1	MIT OR Apache-2.0	registry	test/build-only
+rand_chacha	0.9.0	MIT OR Apache-2.0	registry	wasm+test
+rand_core	0.10.1	MIT OR Apache-2.0	registry	wasm+test
+rand_core	0.6.4	MIT OR Apache-2.0	registry	test/build-only
+rand_core	0.9.5	MIT OR Apache-2.0	registry	wasm+test
+rand_pcg	0.10.3	MIT OR Apache-2.0	registry	test/build-only
+rand_xorshift	0.5.0	MIT OR Apache-2.0	registry	wasm+test
+rangemap	1.9.0	MIT/Apache-2.0	registry	test/build-only
+rayon	1.12.0	MIT OR Apache-2.0	registry	test/build-only
+rayon-core	1.13.0	MIT OR Apache-2.0	registry	test/build-only
+rcgen	0.14.10	MIT OR Apache-2.0	registry	test/build-only
+redox_syscall	0.5.18	MIT	registry	test/build-only
+redox_users	0.5.3	MIT	registry	test/build-only
+ref-cast	1.0.27	MIT OR Apache-2.0	registry	wasm+test
+ref-cast-impl	1.0.27	MIT OR Apache-2.0	registry	wasm+test
+regalloc2	0.13.5	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+regex	1.13.2	MIT OR Apache-2.0	registry	test/build-only
+regex-automata	0.4.19	MIT OR Apache-2.0	registry	test/build-only
+regex-syntax	0.8.12	MIT OR Apache-2.0	registry	wasm+test
+region	3.0.2	MIT	registry	test/build-only
+reloadable-core	0.1.0	MIT	registry	test/build-only
+reloadable-state	0.1.0	MIT	registry	test/build-only
+rend	0.5.4	MIT	registry	test/build-only
+reqwest	0.12.28	MIT OR Apache-2.0	registry	test/build-only
+reqwest	0.13.5	MIT OR Apache-2.0	registry	test/build-only
+rgb	0.8.53	MIT	registry	test/build-only
+ring	0.17.14	Apache-2.0 AND ISC	registry	wasm+test
+rkyv	0.8.18	MIT	registry	test/build-only
+rkyv_derive	0.8.18	MIT	registry	test/build-only
+rle-decode-fast	1.0.3	MIT OR Apache-2.0	registry	wasm+test
+rmp	0.8.15	MIT	registry	wasm+test
+rmp-serde	1.3.0	MIT	registry	wasm+test
+rmpv	1.3.1	MIT	registry	test/build-only
+rpassword	7.5.5	Apache-2.0	registry	wasm+test
+rtoolbox	0.0.6	Apache-2.0	registry	wasm+test
+rusqlite	0.37.0	MIT	registry	test/build-only
+rustc-demangle	0.1.28	MIT/Apache-2.0	registry	wasm+test
+rustc-hash	2.1.3	Apache-2.0 OR MIT	registry	test/build-only
+rustc_version	0.4.1	MIT OR Apache-2.0	registry	wasm+test
+rusticata-macros	4.1.0	MIT/Apache-2.0	registry	test/build-only
+rustix	1.1.6	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	registry	test/build-only
+rustls	0.23.46	Apache-2.0 OR ISC OR MIT	registry	wasm+test
+rustls-cert-file-reader	0.4.2	MIT	registry	test/build-only
+rustls-cert-read	0.3.0	MIT	registry	test/build-only
+rustls-cert-reloadable-resolver	0.7.1	MIT	registry	test/build-only
+rustls-native-certs	0.8.5	Apache-2.0 OR ISC OR MIT	registry	test/build-only
+rustls-pemfile	2.2.0	Apache-2.0 OR ISC OR MIT	registry	test/build-only
+rustls-pki-types	1.16.0	MIT OR Apache-2.0	registry	wasm+test
+rustls-platform-verifier	0.7.1	MIT OR Apache-2.0	registry	test/build-only
+rustls-platform-verifier-android	0.2.0	MIT OR Apache-2.0	registry	test/build-only
+rustls-webpki	0.103.17	ISC	registry	wasm+test
+rustversion	1.0.23	MIT OR Apache-2.0	registry	wasm+test
+rusty-fork	0.3.1	MIT/Apache-2.0	registry	wasm+test
+ruzstd	0.8.3	MIT	registry	test/build-only
+ryu	1.0.23	Apache-2.0 OR BSL-1.0	registry	wasm+test
+same-file	1.0.6	Unlicense/MIT	registry	test/build-only
+schannel	0.1.30	MIT	registry	test/build-only
+schemars	0.9.0	MIT	registry	wasm+test
+schemars	1.2.3	MIT	registry	test/build-only
+schemars_derive	0.9.0	MIT	registry	wasm+test
+scoped-tls	1.0.1	MIT/Apache-2.0	registry	test/build-only
+scopeguard	1.2.0	MIT OR Apache-2.0	registry	wasm+test
+sd-notify	0.4.5	MIT OR Apache-2.0	registry	test/build-only
+security-framework	3.7.0	MIT OR Apache-2.0	registry	test/build-only
+security-framework-sys	2.17.0	MIT OR Apache-2.0	registry	test/build-only
+seize	0.5.1	MIT	registry	test/build-only
+self_cell	1.3.0	Apache-2.0 OR GPL-2.0-only	registry	test/build-only
+semver	1.0.28	MIT OR Apache-2.0	registry	wasm+test
+send_wrapper	0.6.0	MIT/Apache-2.0	registry	test/build-only
+serde	1.0.228	MIT OR Apache-2.0	registry	wasm+test
+serde-transcode	1.2.0	MIT/Apache-2.0	registry	wasm+test
+serde-wasm-bindgen	0.6.5	MIT	registry	test/build-only
+serde_bytes	0.11.19	MIT OR Apache-2.0	registry	wasm+test
+serde_core	1.0.228	MIT OR Apache-2.0	registry	wasm+test
+serde_derive	1.0.228	MIT OR Apache-2.0	registry	wasm+test
+serde_derive_internals	0.29.1	MIT OR Apache-2.0	registry	wasm+test
+serde_json	1.0.154	MIT OR Apache-2.0	registry	wasm+test
+serde_path_to_error	0.1.20	MIT OR Apache-2.0	registry	test/build-only
+serde_spanned	1.1.3	MIT OR Apache-2.0	registry	test/build-only
+serde_urlencoded	0.7.1	MIT/Apache-2.0	registry	test/build-only
+serde_with	3.25.0	MIT OR Apache-2.0	registry	test/build-only
+serde_with_macros	3.25.0	MIT OR Apache-2.0	registry	test/build-only
+serdect	0.4.3	Apache-2.0 OR MIT	registry	test/build-only
+sha1	0.10.7	MIT OR Apache-2.0	registry	test/build-only
+sha1	0.11.0	MIT OR Apache-2.0	registry	test/build-only
+sha1_smol	1.0.1	BSD-3-Clause	registry	test/build-only
+sha2	0.10.9	MIT OR Apache-2.0	registry	wasm+test
+sha2	0.11.2	MIT OR Apache-2.0	registry	test/build-only
+sharded-slab	0.1.7	MIT	registry	test/build-only
+shared-buffer	0.1.4	MIT OR Apache-2.0	registry	test/build-only
+shlex	1.3.0	MIT OR Apache-2.0	registry	test/build-only
+shlex	2.0.1	MIT OR Apache-2.0	registry	wasm+test
+shrinkwraprs	0.3.0	BSD-3-Clause	registry	wasm+test
+signal-hook-registry	1.4.8	MIT OR Apache-2.0	registry	test/build-only
+signature	2.2.0	Apache-2.0 OR MIT	registry	test/build-only
+signature	3.0.0	Apache-2.0 OR MIT	registry	test/build-only
+simd-adler32	0.3.10	MIT	registry	wasm+test
+simd_cesu8	1.2.0	Apache-2.0 OR MIT	registry	test/build-only
+simdutf8	0.1.5	MIT OR Apache-2.0	registry	test/build-only
+simple-dns	0.13.1	MIT	registry	test/build-only
+slab	0.4.12	MIT	registry	wasm+test
+slotmap	1.1.1	Zlib	registry	test/build-only
+smallvec	1.16.6	MIT OR Apache-2.0	registry	wasm+test
+socket2	0.6.3	MIT OR Apache-2.0	registry	test/build-only
+sodoken	0.1.0	MIT OR Apache-2.0	registry	wasm+test
+sorted-index-buffer	0.2.1	MIT OR Apache-2.0	registry	test/build-only
+spez	0.1.2	BSD-2-Clause	registry	test/build-only
+spin	0.10.1	MIT	registry	test/build-only
+spin	0.9.9	MIT	registry	test/build-only
+spki	0.7.3	Apache-2.0 OR MIT	registry	test/build-only
+spki	0.8.1	Apache-2.0 OR MIT	registry	test/build-only
+sqlformat	0.5.0	MIT OR Apache-2.0	registry	test/build-only
+sqlx	0.9.1	MIT OR Apache-2.0	registry	test/build-only
+sqlx-core	0.9.1	MIT OR Apache-2.0	registry	test/build-only
+sqlx-macros	0.9.1	MIT OR Apache-2.0	registry	test/build-only
+sqlx-macros-core	0.9.1	MIT OR Apache-2.0	registry	test/build-only
+sqlx-mysql	0.9.1	MIT OR Apache-2.0	registry	test/build-only
+sqlx-postgres	0.9.1	MIT OR Apache-2.0	registry	test/build-only
+sqlx-sqlite	0.9.1	MIT OR Apache-2.0	registry	test/build-only
+stable_deref_trait	1.2.1	MIT OR Apache-2.0	registry	wasm+test
+str_stack	0.1.1	MIT/Apache-2.0	registry	test/build-only
+stringprep	0.1.5	MIT/Apache-2.0	registry	test/build-only
+strsim	0.11.1	MIT	registry	wasm+test
+strum	0.27.2	MIT	registry	wasm+test
+strum	0.28.0	MIT	registry	test/build-only
+strum_macros	0.27.2	MIT	registry	wasm+test
+strum_macros	0.28.0	MIT	registry	test/build-only
+subtle	2.6.1	BSD-3-Clause	registry	wasm+test
+subtle-encoding	0.5.1	Apache-2.0 OR MIT	registry	wasm+test
+symlink	0.1.0	MIT/Apache-2.0	registry	test/build-only
+syn	1.0.109	MIT OR Apache-2.0	registry	wasm+test
+syn	2.0.119	MIT OR Apache-2.0	registry	wasm+test
+syn	3.0.10	MIT OR Apache-2.0	registry	wasm+test
+sync_wrapper	1.0.2	Apache-2.0	registry	test/build-only
+synstructure	0.13.2	MIT	registry	test/build-only
+synstructure	0.14.0	MIT	registry	wasm+test
+sysinfo	0.38.4	MIT	registry	test/build-only
+system-configuration	0.7.0	MIT OR Apache-2.0	registry	test/build-only
+system-configuration	0.8.0	MIT OR Apache-2.0	registry	test/build-only
+system-configuration-sys	0.6.0	MIT OR Apache-2.0	registry	test/build-only
+tagptr	0.2.0	MIT/Apache-2.0	registry	test/build-only
+tar	0.4.46	MIT OR Apache-2.0	registry	wasm+test
+target-lexicon	0.13.6	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+task-motel	0.1.0	Apache-2.0	registry	test/build-only
+tempfile	3.27.0	MIT OR Apache-2.0	registry	wasm+test
+terminal_size	0.4.4	MIT OR Apache-2.0	registry	test/build-only
+termtree	0.5.1	MIT	registry	test/build-only
+thiserror	1.0.69	MIT OR Apache-2.0	registry	test/build-only
+thiserror	2.0.21	MIT OR Apache-2.0	registry	wasm+test
+thiserror-impl	1.0.69	MIT OR Apache-2.0	registry	test/build-only
+thiserror-impl	2.0.21	MIT OR Apache-2.0	registry	wasm+test
+thread_local	1.1.10	MIT OR Apache-2.0	registry	test/build-only
+time	0.3.55	MIT OR Apache-2.0	registry	test/build-only
+time-core	0.1.9	MIT OR Apache-2.0	registry	test/build-only
+time-macros	0.2.32	MIT OR Apache-2.0	registry	test/build-only
+tinystr	0.8.5	Unicode-3.0	registry	wasm+test
+tinyvec	1.13.3	Zlib OR Apache-2.0 OR MIT	registry	test/build-only
+tokio	1.54.1	MIT	registry	wasm+test
+tokio-macros	2.7.2	MIT	registry	wasm+test
+tokio-rustls	0.26.6	MIT OR Apache-2.0	registry	test/build-only
+tokio-rustls-acme	0.10.0	Apache-2.0 OR MIT	registry	test/build-only
+tokio-stream	0.1.19	MIT	registry	test/build-only
+tokio-tungstenite	0.27.0	MIT	registry	test/build-only
+tokio-tungstenite	0.29.0	MIT	registry	test/build-only
+tokio-util	0.7.20	MIT	registry	test/build-only
+tokio-websockets	0.13.3	MIT	registry	test/build-only
+toml	1.2.3+spec-1.1.0	MIT OR Apache-2.0	registry	test/build-only
+toml_datetime	1.1.3+spec-1.1.0	MIT OR Apache-2.0	registry	wasm+test
+toml_edit	0.25.21+spec-1.1.0	MIT OR Apache-2.0	registry	wasm+test
+toml_parser	1.1.7+spec-1.1.0	MIT OR Apache-2.0	registry	wasm+test
+toml_writer	1.2.0+spec-1.1.0	MIT OR Apache-2.0	registry	test/build-only
+tonic	0.13.1	MIT	registry	test/build-only
+tower	0.5.3	MIT	registry	test/build-only
+tower-http	0.6.11	MIT	registry	test/build-only
+tower-layer	0.3.3	MIT	registry	test/build-only
+tower-service	0.3.3	MIT	registry	test/build-only
+tracing	0.1.44	MIT	registry	wasm+test
+tracing-appender	0.2.5	MIT	registry	test/build-only
+tracing-attributes	0.1.31	MIT	registry	wasm+test
+tracing-core	0.1.36	MIT	registry	wasm+test
+tracing-futures	0.2.5	MIT	registry	test/build-only
+tracing-log	0.2.0	MIT	registry	test/build-only
+tracing-serde	0.2.0	MIT	registry	test/build-only
+tracing-subscriber	0.3.23	MIT	registry	test/build-only
+try-lock	0.2.5	MIT	registry	test/build-only
+tungstenite	0.27.0	MIT OR Apache-2.0	registry	test/build-only
+tungstenite	0.29.0	MIT OR Apache-2.0	registry	test/build-only
+twox-hash	2.1.5	MIT	registry	test/build-only
+typed-path	0.12.4	MIT OR Apache-2.0	registry	test/build-only
+typed-path	0.13.0	MIT OR Apache-2.0	registry	wasm+test
+typenum	1.20.1	MIT OR Apache-2.0	registry	wasm+test
+unarray	0.1.4	MIT OR Apache-2.0	registry	wasm+test
+unicode-bidi	0.3.18	MIT OR Apache-2.0	registry	test/build-only
+unicode-ident	1.0.27	(MIT OR Apache-2.0) AND Unicode-3.0	registry	wasm+test
+unicode-normalization	0.1.26	(MIT OR Apache-2.0) AND Unicode-3.0	registry	test/build-only
+unicode-properties	0.1.5	(MIT OR Apache-2.0) AND Unicode-3.0	registry	test/build-only
+unicode-segmentation	1.13.3	MIT OR Apache-2.0	registry	wasm+test
+unicode-width	0.2.3	MIT OR Apache-2.0	registry	test/build-only
+unicode-xid	0.2.6	MIT OR Apache-2.0	registry	wasm+test
+unicode_categories	0.1.1	MIT OR Apache-2.0	registry	test/build-only
+universal-hash	0.5.1	MIT OR Apache-2.0	registry	test/build-only
+untrusted	0.9.0	ISC	registry	wasm+test
+unwrap_to	0.1.0	MIT/Apache-2.0	registry	test/build-only
+ureq	3.5.2	MIT OR Apache-2.0	registry	wasm+test
+ureq-proto	0.7.1	MIT OR Apache-2.0	registry	wasm+test
+url	2.5.9	MIT OR Apache-2.0	registry	wasm+test
+url2	0.0.6	MIT/Apache-2.0	registry	test/build-only
+utf-8	0.7.6	MIT OR Apache-2.0	registry	test/build-only
+utf8-zero	0.8.1	MIT OR Apache-2.0	registry	wasm+test
+utf8_iter	1.1.0	Apache-2.0 OR MIT	registry	wasm+test
+utf8parse	0.2.2	Apache-2.0 OR MIT	registry	test/build-only
+utf_types	1.0.0	Apache-2.0 OR MIT	registry	wasm+test
+uuid	1.29.3	Apache-2.0 OR MIT	registry	wasm+test
+uuid-rng-internal	1.29.3	Apache-2.0 OR MIT	registry	wasm+test
+valuable	0.1.1	MIT	registry	test/build-only
+vcpkg	0.2.15	MIT/Apache-2.0	registry	wasm+test
+version_check	0.9.5	MIT/Apache-2.0	registry	wasm+test
+wait-timeout	0.2.1	MIT/Apache-2.0	registry	wasm+test
+walkdir	2.5.1	Unlicense/MIT	registry	test/build-only
+want	0.3.2	MIT	registry	test/build-only
+wasi	0.11.1+wasi-snapshot-preview1	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	registry	test/build-only
+wasip2	1.0.4+wasi-0.2.12	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	registry	test/build-only
+wasm-bindgen	0.2.130	MIT OR Apache-2.0	registry	wasm+test
+wasm-bindgen-futures	0.4.80	MIT OR Apache-2.0	registry	test/build-only
+wasm-bindgen-macro	0.2.130	MIT OR Apache-2.0	registry	wasm+test
+wasm-bindgen-macro-support	0.2.130	MIT OR Apache-2.0	registry	wasm+test
+wasm-bindgen-shared	0.2.130	MIT OR Apache-2.0	registry	wasm+test
+wasm-encoder	0.263.0	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	registry	test/build-only
+wasm-streams	0.4.2	MIT OR Apache-2.0	registry	test/build-only
+wasm-streams	0.5.0	MIT OR Apache-2.0	registry	test/build-only
+wasmer	7.1.0	MIT	registry	test/build-only
+wasmer-compiler	7.1.0	MIT	registry	test/build-only
+wasmer-compiler-cranelift	7.1.0	MIT	registry	test/build-only
+wasmer-derive	7.1.0	MIT	registry	test/build-only
+wasmer-middlewares	7.1.0	MIT	registry	test/build-only
+wasmer-types	7.1.0	MIT OR Apache-2.0 WITH LLVM-exception	registry	test/build-only
+wasmer-vm	7.1.0	MIT OR Apache-2.0 WITH LLVM-exception	registry	test/build-only
+wasmparser	0.245.1	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	registry	test/build-only
+wasmparser	0.263.0	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	registry	test/build-only
+wasmtime-internal-core	42.0.1	Apache-2.0 WITH LLVM-exception	registry	test/build-only
+wast	263.0.0	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	registry	test/build-only
+wat	1.263.0	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	registry	test/build-only
+web-sys	0.3.107	MIT OR Apache-2.0	registry	test/build-only
+web-time	1.1.0	MIT OR Apache-2.0	registry	wasm+test
+webpki-root-certs	1.0.12	CDLA-Permissive-2.0	registry	test/build-only
+webpki-roots	1.0.12	CDLA-Permissive-2.0	registry	wasm+test
+which	8.0.6	MIT	registry	test/build-only
+whoami	2.1.3	Apache-2.0 OR BSL-1.0 OR MIT	registry	test/build-only
+widestring	1.2.1	MIT OR Apache-2.0	registry	test/build-only
+winapi	0.3.9	MIT/Apache-2.0	registry	test/build-only
+winapi-i686-pc-windows-gnu	0.4.0	MIT/Apache-2.0	registry	test/build-only
+winapi-util	0.1.11	Unlicense OR MIT	registry	test/build-only
+winapi-x86_64-pc-windows-gnu	0.4.0	MIT/Apache-2.0	registry	test/build-only
+windows	0.62.2	MIT OR Apache-2.0	registry	test/build-only
+windows-collections	0.3.2	MIT OR Apache-2.0	registry	test/build-only
+windows-core	0.100.0	MIT OR Apache-2.0	registry	test/build-only
+windows-core	0.62.2	MIT OR Apache-2.0	registry	test/build-only
+windows-future	0.3.2	MIT OR Apache-2.0	registry	test/build-only
+windows-implement	0.100.0	MIT OR Apache-2.0	registry	test/build-only
+windows-implement	0.60.2	MIT OR Apache-2.0	registry	test/build-only
+windows-interface	0.100.0	MIT OR Apache-2.0	registry	test/build-only
+windows-interface	0.59.3	MIT OR Apache-2.0	registry	test/build-only
+windows-link	0.100.0	MIT OR Apache-2.0	registry	test/build-only
+windows-link	0.2.1	MIT OR Apache-2.0	registry	test/build-only
+windows-numerics	0.3.1	MIT OR Apache-2.0	registry	test/build-only
+windows-registry	0.6.1	MIT OR Apache-2.0	registry	test/build-only
+windows-result	0.100.0	MIT OR Apache-2.0	registry	test/build-only
+windows-result	0.4.1	MIT OR Apache-2.0	registry	test/build-only
+windows-strings	0.100.0	MIT OR Apache-2.0	registry	test/build-only
+windows-strings	0.5.1	MIT OR Apache-2.0	registry	test/build-only
+windows-sys	0.45.0	MIT OR Apache-2.0	registry	test/build-only
+windows-sys	0.52.0	MIT OR Apache-2.0	registry	test/build-only
+windows-sys	0.59.0	MIT OR Apache-2.0	registry	test/build-only
+windows-sys	0.61.2	MIT OR Apache-2.0	registry	test/build-only
+windows-targets	0.42.2	MIT OR Apache-2.0	registry	test/build-only
+windows-targets	0.52.6	MIT OR Apache-2.0	registry	test/build-only
+windows-threading	0.2.1	MIT OR Apache-2.0	registry	test/build-only
+windows_aarch64_gnullvm	0.42.2	MIT OR Apache-2.0	registry	test/build-only
+windows_aarch64_gnullvm	0.52.6	MIT OR Apache-2.0	registry	test/build-only
+windows_aarch64_msvc	0.42.2	MIT OR Apache-2.0	registry	test/build-only
+windows_aarch64_msvc	0.52.6	MIT OR Apache-2.0	registry	test/build-only
+windows_i686_gnu	0.42.2	MIT OR Apache-2.0	registry	test/build-only
+windows_i686_gnu	0.52.6	MIT OR Apache-2.0	registry	test/build-only
+windows_i686_gnullvm	0.52.6	MIT OR Apache-2.0	registry	test/build-only
+windows_i686_msvc	0.42.2	MIT OR Apache-2.0	registry	test/build-only
+windows_i686_msvc	0.52.6	MIT OR Apache-2.0	registry	test/build-only
+windows_x86_64_gnu	0.42.2	MIT OR Apache-2.0	registry	test/build-only
+windows_x86_64_gnu	0.52.6	MIT OR Apache-2.0	registry	test/build-only
+windows_x86_64_gnullvm	0.42.2	MIT OR Apache-2.0	registry	test/build-only
+windows_x86_64_gnullvm	0.52.6	MIT OR Apache-2.0	registry	test/build-only
+windows_x86_64_msvc	0.42.2	MIT OR Apache-2.0	registry	test/build-only
+windows_x86_64_msvc	0.52.6	MIT OR Apache-2.0	registry	test/build-only
+winnow	0.6.26	MIT	registry	test/build-only
+winnow	0.7.15	MIT	registry	test/build-only
+winnow	1.0.5	MIT	registry	wasm+test
+wit-bindgen	0.57.1	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	registry	test/build-only
+wmi	0.18.4	MIT OR Apache-2.0	registry	test/build-only
+writeable	0.6.4	Unicode-3.0	registry	wasm+test
+ws_stream_wasm	0.7.5	Unlicense	registry	test/build-only
+x509-parser	0.18.1	MIT OR Apache-2.0	registry	test/build-only
+xattr	1.7.0	MIT OR Apache-2.0	registry	test/build-only
+xml-rs	0.8.29	MIT	registry	test/build-only
+xmltree	0.10.3	MIT	registry	test/build-only
+yaml_serde	0.10.7	MIT OR Apache-2.0	registry	wasm+test
+yansi	1.0.1	MIT OR Apache-2.0	registry	test/build-only
+yasna	0.6.0	MIT OR Apache-2.0	registry	test/build-only
+yoke	0.8.4	Unicode-3.0	registry	wasm+test
+yoke-derive	0.8.4	Unicode-3.0	registry	wasm+test
+zerocopy	0.8.66	BSD-2-Clause OR Apache-2.0 OR MIT	registry	wasm+test
+zerocopy-derive	0.8.66	BSD-2-Clause OR Apache-2.0 OR MIT	registry	wasm+test
+zerofrom	0.1.8	Unicode-3.0	registry	wasm+test
+zerofrom-derive	0.1.8	Unicode-3.0	registry	wasm+test
+zeroize	1.9.2	Apache-2.0 OR MIT	registry	wasm+test
+zeroize_derive	1.5.0	Apache-2.0 OR MIT	registry	wasm+test
+zerotrie	0.2.5	Unicode-3.0	registry	wasm+test
+zerovec	0.11.9	Unicode-3.0	registry	wasm+test
+zerovec-derive	0.11.7	Unicode-3.0	registry	wasm+test
+zip	8.6.0	MIT	registry	test/build-only
+zip	9.9.0	MIT	registry	wasm+test
+zlib-rs	0.6.9	Zlib	registry	wasm+test
+zmij	1.0.23	MIT	registry	wasm+test
+zopfli	0.8.4	Apache-2.0	registry	wasm+test
+zstd	0.13.6	BSD-3-Clause	registry	test/build-only
+zstd-safe	7.4.2	BSD-3-Clause	registry	test/build-only
+zstd-sys	2.2.0+zstd.1.6.0	BSD-3-Clause AND BSD-2-Clause	registry	test/build-only
