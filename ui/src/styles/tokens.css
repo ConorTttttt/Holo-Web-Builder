@@ -1,0 +1,93 @@
+/*
+ * OpenWeb Studio design tokens (provisional visual identity; see docs/design-system.md).
+ * Change the look here. Components must use these variables, never raw values.
+ */
+:root {
+  /* Colour: neutrals */
+  --ow-color-bg: #f4f5f6;
+  --ow-color-surface: #ffffff;
+  --ow-color-surface-sunken: #eef0f2;
+  --ow-color-text: #1f2328;
+  --ow-color-text-muted: #5b636b;
+  --ow-color-text-inverse: #ffffff;
+  --ow-color-border: #d9dee3;
+  --ow-color-border-strong: #b6bfc8;
+
+  /* Colour: accent (restrained deep teal) */
+  --ow-color-accent: #0f5f63;
+  --ow-color-accent-hover: #0b4a4d;
+  --ow-color-accent-soft: #e2f0f0;
+  --ow-color-accent-text: #0b4a4d;
+
+  /* Colour: status */
+  --ow-color-success: #1a6b34;
+  --ow-color-success-soft: #e5f3e9;
+  --ow-color-warning: #7a4f00;
+  --ow-color-warning-soft: #fff3d6;
+  --ow-color-danger: #b42318;
+  --ow-color-danger-soft: #fdeceb;
+  --ow-color-info: #1d4f91;
+  --ow-color-info-soft: #e7effa;
+
+  /* Typography (system fonts only: nothing is downloaded) */
+  --ow-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ow-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --ow-text-xs: 0.75rem;
+  --ow-text-sm: 0.8125rem;
+  --ow-text-md: 0.875rem;
+  --ow-text-lg: 1rem;
+  --ow-text-xl: 1.25rem;
+  --ow-text-2xl: 1.75rem;
+  --ow-text-3xl: 2.5rem;
+  --ow-weight-regular: 400;
+  --ow-weight-medium: 500;
+  --ow-weight-semibold: 600;
+  --ow-weight-bold: 700;
+  --ow-leading-tight: 1.2;
+  --ow-leading-normal: 1.5;
+
+  /* Spacing scale (4 px base) */
+  --ow-space-1: 4px;
+  --ow-space-2: 8px;
+  --ow-space-3: 12px;
+  --ow-space-4: 16px;
+  --ow-space-5: 20px;
+  --ow-space-6: 24px;
+  --ow-space-8: 32px;
+  --ow-space-10: 40px;
+  --ow-space-12: 48px;
+  --ow-space-16: 64px;
+
+  /* Shape */
+  --ow-radius-sm: 4px;
+  --ow-radius-md: 6px;
+  --ow-radius-lg: 10px;
+  --ow-radius-pill: 999px;
+  --ow-border-width: 1px;
+  --ow-border: var(--ow-border-width) solid var(--ow-color-border);
+
+  /* Elevation */
+  --ow-shadow-sm: 0 1px 2px rgba(16, 24, 32, 0.06);
+  --ow-shadow-md: 0 4px 16px rgba(16, 24, 32, 0.1);
+  --ow-shadow-lg: 0 12px 40px rgba(16, 24, 32, 0.18);
+
+  /* States */
+  --ow-focus-ring: 0 0 0 3px rgba(15, 95, 99, 0.4);
+  --ow-focus-outline: 2px solid var(--ow-color-accent);
+  --ow-hover-overlay: rgba(16, 24, 32, 0.05);
+  --ow-disabled-opacity: 0.5;
+  --ow-transition: 120ms ease-out;
+
+  /* Layout */
+  --ow-toolbar-height: 56px;
+  --ow-statusbar-height: 32px;
+  --ow-sidepanel-width: 272px;
+  --ow-props-width: 296px;
+  --ow-content-max: 1080px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ow-transition: 0ms;
+  }
+}

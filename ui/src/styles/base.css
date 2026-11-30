@@ -1,0 +1,78 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--ow-font-sans);
+  font-size: var(--ow-text-md);
+  line-height: var(--ow-leading-normal);
+  color: var(--ow-color-text);
+  background: var(--ow-color-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  line-height: var(--ow-leading-tight);
+  font-weight: var(--ow-weight-semibold);
+}
+
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--ow-color-accent);
+}
+
+/* Clear, consistent keyboard focus (never removed without a replacement). */
+:focus-visible {
+  outline: var(--ow-focus-outline);
+  outline-offset: 2px;
+}
+
+.ow-visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ow-skip-link {
+  position: absolute;
+  left: var(--ow-space-2);
+  top: -100px;
+  z-index: 100;
+  padding: var(--ow-space-2) var(--ow-space-3);
+  background: var(--ow-color-surface);
+  border-radius: var(--ow-radius-md);
+  box-shadow: var(--ow-shadow-md);
+}
+.ow-skip-link:focus {
+  top: var(--ow-space-2);
+}

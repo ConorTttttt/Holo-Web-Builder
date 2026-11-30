@@ -13,7 +13,7 @@
  */
 import grapesjs, { type Component, type Editor, type EditorConfig } from "grapesjs";
 import { canContain, CANVAS_CSS, OW_TYPES, registerComponentTypes } from "./components";
-import { INLINE_TAGS } from "../project/schema";
+import { ALLOWED_ATTRS, INLINE_TAGS, TAGS, type OwType } from "../project/schema";
 
 export const DEVICES = [
   { id: "desktop", name: "Desktop", width: "" },
@@ -53,7 +53,9 @@ export function editorConfig(container: HTMLElement | undefined): EditorConfig {
     parser: { optionsHtml: { allowScripts: false, allowUnsafeAttr: false, allowUnsafeAttrValue: false } },
     richTextEditor: { actions: ["bold", "italic"] },
     deviceManager: { devices: DEVICES.map((d) => ({ id: d.id, name: d.name, width: d.width })) },
-    canvas: { scripts: [], styles: [], frameStyle: CANVAS_CSS },
+    // External drops (other web pages, files, the desktop) would be parsed as HTML,
+    // links, images or even JSON component definitions. Only our palette may drop.
+    canvas: { scripts: [], styles: [], frameStyle: CANVAS_CSS, allowExternalDrop: false },
     protectedCss: "* { box-sizing: border-box; } body { margin: 0; }",
     canvasCss: "",
     plugins: [registerComponentTypes],
@@ -67,6 +69,26 @@ function installRuntimeGuards(editor: Editor, onBlocked: () => void): void {
   editor.on("destroy", () => {
     alive = false;
   });
+  /** Remove attributes outside the per-type allowlist, whatever code path added them. */
+  const enforceAttributes = (c: Component): void => {
+    const type = String(c.get("type"));
+    const allowed: readonly string[] = Object.prototype.hasOwnProperty.call(TAGS, type)
+      ? ["id", "data-ow", ...Object.keys(ALLOWED_ATTRS[type as OwType])]
+      : [];
+    if (!Object.prototype.hasOwnProperty.call(TAGS, type)) {
+      // Inline formatting (b/i/strong/em/br) carries no attributes at all.
+      if (type === "textnode" || type === "wrapper") return;
+    }
+    const attrs = c.getAttributes();
+    const bad = Object.keys(attrs).filter((k) => !allowed.includes(k));
+    if (bad.length > 0) {
+      c.removeAttributes(bad);
+      onBlocked();
+    }
+  };
+  editor.on("component:update:attributes", (c: Component) => {
+    if (alive) enforceAttributes(c);
+  });
   editor.on("component:add", (c: Component) => {
     // Checked after the current operation completes: at "add" time a component
     // is not yet attached to its parent, and inline formatting is only valid
@@ -76,7 +98,9 @@ function installRuntimeGuards(editor: Editor, onBlocked: () => void): void {
       if (!isAllowedComponent(c)) {
         c.remove();
         onBlocked();
+        return;
       }
+      enforceAttributes(c);
     });
   });
   // Plain-text paste only, inside any rich-text editing session in the canvas.

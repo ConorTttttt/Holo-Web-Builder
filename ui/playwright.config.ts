@@ -1,0 +1,42 @@
+import { defineConfig } from "@playwright/test";
+
+/**
+ * Browser tests use the system Google Chrome (/opt/google/chrome), which has an
+ * AppArmor profile permitting its user-namespace sandbox on this host, so tests
+ * run WITH the Chromium sandbox enabled (Playwright's default would disable it).
+ * No browser is downloaded.
+ *
+ * Projects:
+ * - editor:   UI against `vite preview` (same CSP/security headers as the
+ *             launcher; no launcher API, so Holochain shows as unavailable).
+ * - launcher: real development launcher + real conductor (spawned by the spec).
+ */
+const PREVIEW_PORT = Number(process.env["OPENWEB_PREVIEW_PORT"] ?? 41731);
+
+export default defineConfig({
+  testDir: "tests/e2e",
+  outputDir: "../.dev/playwright/results",
+  reporter: [["list"], ["json", { outputFile: "../.dev/playwright/report.json" }]],
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  fullyParallel: false,
+  workers: 2,
+  use: {
+    channel: "chrome",
+    launchOptions: { chromiumSandbox: true },
+    headless: true,
+    viewport: { width: 1440, height: 900 },
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+  },
+  projects: [
+    { name: "editor", testMatch: /(app|editor|security)\.spec\.ts/, use: { baseURL: `http://127.0.0.1:${PREVIEW_PORT}` } },
+    { name: "launcher", testMatch: /launcher\.spec\.ts/, workers: 1 } as never,
+  ],
+  webServer: {
+    command: `npx vite preview --port ${PREVIEW_PORT} --strictPort`,
+    url: `http://127.0.0.1:${PREVIEW_PORT}/`,
+    reuseExistingServer: false,
+    timeout: 30_000,
+  },
+});

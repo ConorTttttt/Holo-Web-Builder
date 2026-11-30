@@ -1,0 +1,292 @@
+/* Reusable design-system components. Token values only. */
+
+/* ---- Buttons ---------------------------------------------------------- */
+.ow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ow-space-2);
+  min-height: 36px;
+  padding: 0 var(--ow-space-4);
+  border: var(--ow-border-width) solid transparent;
+  border-radius: var(--ow-radius-md);
+  font-size: var(--ow-text-md);
+  font-weight: var(--ow-weight-medium);
+  line-height: 1;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--ow-transition), border-color var(--ow-transition);
+}
+.ow-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--ow-focus-ring);
+}
+.ow-btn:disabled,
+.ow-btn[aria-disabled="true"] {
+  opacity: var(--ow-disabled-opacity);
+  cursor: not-allowed;
+}
+.ow-btn--primary {
+  background: var(--ow-color-accent);
+  color: var(--ow-color-text-inverse);
+}
+.ow-btn--primary:hover:not(:disabled) {
+  background: var(--ow-color-accent-hover);
+}
+.ow-btn--secondary {
+  background: var(--ow-color-surface);
+  border-color: var(--ow-color-border-strong);
+  color: var(--ow-color-text);
+}
+.ow-btn--secondary:hover:not(:disabled) {
+  background: var(--ow-color-surface-sunken);
+}
+.ow-btn--ghost {
+  background: transparent;
+  color: var(--ow-color-text);
+}
+.ow-btn--ghost:hover:not(:disabled) {
+  background: var(--ow-hover-overlay);
+}
+.ow-btn--danger {
+  background: var(--ow-color-surface);
+  border-color: var(--ow-color-danger);
+  color: var(--ow-color-danger);
+}
+.ow-btn--danger:hover:not(:disabled) {
+  background: var(--ow-color-danger-soft);
+}
+.ow-btn--sm {
+  min-height: 30px;
+  padding: 0 var(--ow-space-3);
+  font-size: var(--ow-text-sm);
+}
+.ow-btn--lg {
+  min-height: 44px;
+  padding: 0 var(--ow-space-6);
+  font-size: var(--ow-text-lg);
+}
+.ow-icon-btn {
+  min-height: 32px;
+  width: 32px;
+  padding: 0;
+}
+.ow-btn[aria-pressed="true"] {
+  background: var(--ow-color-accent-soft);
+  color: var(--ow-color-accent-text);
+  border-color: var(--ow-color-accent);
+}
+
+.ow-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* ---- Segmented control ------------------------------------------------ */
+.ow-segmented {
+  display: inline-flex;
+  border: var(--ow-border);
+  border-radius: var(--ow-radius-md);
+  overflow: hidden;
+  background: var(--ow-color-surface);
+}
+.ow-segmented .ow-btn {
+  border-radius: 0;
+  border: 0;
+  border-right: var(--ow-border);
+}
+.ow-segmented .ow-btn:last-child {
+  border-right: 0;
+}
+
+/* ---- Status pills and badges ------------------------------------------ */
+.ow-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ow-space-2);
+  padding: 2px var(--ow-space-3);
+  border-radius: var(--ow-radius-pill);
+  font-size: var(--ow-text-sm);
+  font-weight: var(--ow-weight-medium);
+  border: var(--ow-border-width) solid transparent;
+  white-space: nowrap;
+}
+.ow-pill::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ow-pill--success {
+  background: var(--ow-color-success-soft);
+  color: var(--ow-color-success);
+}
+.ow-pill--warning {
+  background: var(--ow-color-warning-soft);
+  color: var(--ow-color-warning);
+}
+.ow-pill--danger {
+  background: var(--ow-color-danger-soft);
+  color: var(--ow-color-danger);
+}
+.ow-pill--neutral {
+  background: var(--ow-color-surface-sunken);
+  color: var(--ow-color-text-muted);
+}
+.ow-badge {
+  display: inline-block;
+  padding: 1px var(--ow-space-2);
+  border-radius: var(--ow-radius-sm);
+  font-size: var(--ow-text-xs);
+  font-weight: var(--ow-weight-semibold);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.ow-badge--temporary {
+  background: var(--ow-color-warning-soft);
+  color: var(--ow-color-warning);
+  border: var(--ow-border-width) solid var(--ow-color-warning);
+}
+.ow-badge--dev {
+  background: var(--ow-color-info-soft);
+  color: var(--ow-color-info);
+}
+
+/* ---- Notices ---------------------------------------------------------- */
+.ow-notice {
+  display: flex;
+  gap: var(--ow-space-3);
+  padding: var(--ow-space-3) var(--ow-space-4);
+  border-radius: var(--ow-radius-md);
+  border: var(--ow-border-width) solid;
+  font-size: var(--ow-text-md);
+}
+.ow-notice--info {
+  background: var(--ow-color-info-soft);
+  border-color: var(--ow-color-info);
+}
+.ow-notice--warning {
+  background: var(--ow-color-warning-soft);
+  border-color: var(--ow-color-warning);
+}
+.ow-notice--danger {
+  background: var(--ow-color-danger-soft);
+  border-color: var(--ow-color-danger);
+}
+.ow-notice--success {
+  background: var(--ow-color-success-soft);
+  border-color: var(--ow-color-success);
+}
+.ow-notice strong {
+  font-weight: var(--ow-weight-semibold);
+}
+
+/* ---- Cards and panels ------------------------------------------------- */
+.ow-card {
+  background: var(--ow-color-surface);
+  border: var(--ow-border);
+  border-radius: var(--ow-radius-lg);
+  padding: var(--ow-space-5);
+  box-shadow: var(--ow-shadow-sm);
+}
+
+/* ---- Form fields ------------------------------------------------------ */
+.ow-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ow-space-1);
+  min-width: 0;
+}
+.ow-field__label {
+  font-size: var(--ow-text-sm);
+  font-weight: var(--ow-weight-medium);
+  color: var(--ow-color-text);
+}
+.ow-field__hint {
+  font-size: var(--ow-text-xs);
+  color: var(--ow-color-text-muted);
+}
+.ow-field__error {
+  font-size: var(--ow-text-xs);
+  color: var(--ow-color-danger);
+}
+.ow-input,
+.ow-select,
+.ow-textarea {
+  width: 100%;
+  min-height: 34px;
+  padding: var(--ow-space-1) var(--ow-space-2);
+  border: var(--ow-border-width) solid var(--ow-color-border-strong);
+  border-radius: var(--ow-radius-sm);
+  background: var(--ow-color-surface);
+  font-size: var(--ow-text-md);
+}
+.ow-textarea {
+  min-height: 72px;
+  resize: vertical;
+  line-height: var(--ow-leading-normal);
+}
+.ow-input:focus-visible,
+.ow-select:focus-visible,
+.ow-textarea:focus-visible {
+  outline: none;
+  border-color: var(--ow-color-accent);
+  box-shadow: var(--ow-focus-ring);
+}
+.ow-input[aria-invalid="true"],
+.ow-textarea[aria-invalid="true"] {
+  border-color: var(--ow-color-danger);
+}
+.ow-input--color {
+  padding: 2px;
+  width: 40px;
+  min-width: 40px;
+  cursor: pointer;
+}
+
+/* ---- Dialog (native <dialog>) ----------------------------------------- */
+.ow-dialog {
+  border: 0;
+  border-radius: var(--ow-radius-lg);
+  padding: 0;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  box-shadow: var(--ow-shadow-lg);
+  color: var(--ow-color-text);
+}
+.ow-dialog--wide {
+  width: min(880px, calc(100vw - 32px));
+}
+.ow-dialog::backdrop {
+  background: rgba(16, 24, 32, 0.45);
+}
+.ow-dialog__header {
+  padding: var(--ow-space-5) var(--ow-space-6) 0;
+}
+.ow-dialog__title {
+  font-size: var(--ow-text-xl);
+}
+.ow-dialog__body {
+  padding: var(--ow-space-4) var(--ow-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ow-space-4);
+}
+.ow-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ow-space-2);
+  padding: var(--ow-space-4) var(--ow-space-6) var(--ow-space-5);
+  border-top: var(--ow-border);
+}
+
+.ow-muted {
+  color: var(--ow-color-text-muted);
+}
+.ow-mono {
+  font-family: var(--ow-font-mono);
+  font-size: var(--ow-text-sm);
+}

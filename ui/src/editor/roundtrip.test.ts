@@ -75,6 +75,25 @@ describe("GrapesJS project JSON round trip", () => {
     editor.destroy();
   });
 
+  it("runtime guard strips non-allowlisted attributes on add and on later updates", async () => {
+    let blocked = 0;
+    const editor = createEditor(undefined, () => blocked++);
+    const [p] = editor.getWrapper()?.append({ type: "ow-paragraph", attributes: { onclick: "alert(1)", style: "background:url(https://tracker.example/p.gif)" }, components: [{ type: "textnode", content: "x" }] }) ?? [];
+    await new Promise((r) => setTimeout(r, 0));
+    expect(p?.getAttributes()).not.toHaveProperty("onclick");
+    expect(p?.getAttributes()).not.toHaveProperty("style");
+    const [h] = editor.getWrapper()?.append({ type: "ow-heading", components: [{ type: "textnode", content: "y" }] }) ?? [];
+    await new Promise((r) => setTimeout(r, 0));
+    h?.addAttributes({ onmouseover: "alert(2)", href: "javascript:alert(3)", id: "keep-me" });
+    expect(h?.getAttributes()).not.toHaveProperty("onmouseover");
+    expect(h?.getAttributes()).not.toHaveProperty("href");
+    expect(h?.getAttributes()["id"]).toBe("keep-me");
+    expect(blocked).toBeGreaterThanOrEqual(2);
+    expect(editor.getHtml()).not.toMatch(/onclick|onmouseover|javascript:|tracker/);
+    expect(validateProject(editor.getProjectData()).ok).toBe(true);
+    editor.destroy();
+  });
+
   it("undo and redo restore component changes", () => {
     const editor = createEditor(undefined);
     const um = editor.UndoManager;

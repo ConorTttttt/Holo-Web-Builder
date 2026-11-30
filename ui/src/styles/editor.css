@@ -1,0 +1,326 @@
+/* Visual editor layout. GrapesJS is the canvas engine; all chrome is ours. */
+
+.ow-editor {
+  display: grid;
+  grid-template-rows: var(--ow-toolbar-height) 1fr var(--ow-statusbar-height);
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ---- Toolbar ---------------------------------------------------------- */
+.ow-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--ow-space-4);
+  padding: 0 var(--ow-space-3);
+  background: var(--ow-color-surface);
+  border-bottom: var(--ow-border);
+  min-width: 0;
+}
+.ow-toolbar__group {
+  display: flex;
+  align-items: center;
+  gap: var(--ow-space-2);
+  min-width: 0;
+}
+.ow-toolbar__actions {
+  margin-left: auto;
+}
+.ow-toolbar__name {
+  width: 200px;
+  font-weight: var(--ow-weight-semibold);
+}
+
+/* ---- Body: three panels ---------------------------------------------- */
+.ow-editor__body {
+  display: grid;
+  grid-template-columns: var(--ow-sidepanel-width) 1fr var(--ow-props-width);
+  min-height: 0;
+}
+.ow-sidepanel,
+.ow-propspanel {
+  background: var(--ow-color-surface);
+  overflow-y: auto;
+  min-height: 0;
+}
+.ow-sidepanel {
+  border-right: var(--ow-border);
+}
+.ow-propspanel {
+  border-left: var(--ow-border);
+}
+.ow-panel__body {
+  padding: var(--ow-space-3);
+}
+.ow-panel__hint {
+  font-size: var(--ow-text-sm);
+  color: var(--ow-color-text-muted);
+  margin: 0 0 var(--ow-space-3);
+}
+
+/* Tabs */
+.ow-tabs {
+  display: flex;
+  border-bottom: var(--ow-border);
+}
+.ow-tabs__tab {
+  flex: 1;
+  padding: var(--ow-space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-weight: var(--ow-weight-medium);
+  color: var(--ow-color-text-muted);
+  cursor: pointer;
+}
+.ow-tabs__tab[aria-selected="true"] {
+  color: var(--ow-color-accent-text);
+  border-bottom-color: var(--ow-color-accent);
+}
+.ow-tabs__tab:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Palette */
+.ow-palette__grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--ow-space-2);
+}
+.ow-palette__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ow-space-1);
+  width: 100%;
+  padding: var(--ow-space-3) var(--ow-space-2);
+  border: var(--ow-border);
+  border-radius: var(--ow-radius-md);
+  background: var(--ow-color-surface);
+  font-size: var(--ow-text-sm);
+  cursor: grab;
+  transition: border-color var(--ow-transition), background-color var(--ow-transition);
+}
+.ow-palette__item:hover {
+  border-color: var(--ow-color-accent);
+  background: var(--ow-color-accent-soft);
+}
+.ow-palette__item:focus-visible {
+  outline: none;
+  box-shadow: var(--ow-focus-ring);
+  border-color: var(--ow-color-accent);
+}
+.ow-palette__item .ow-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--ow-color-accent);
+}
+
+/* Layers */
+.ow-layers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ow-layers__row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ow-space-2);
+  width: 100%;
+  padding: var(--ow-space-1) var(--ow-space-2);
+  border: 0;
+  border-radius: var(--ow-radius-sm);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font-size: var(--ow-text-sm);
+}
+.ow-layers__row:hover {
+  background: var(--ow-hover-overlay);
+}
+.ow-layers__row[aria-current="true"] {
+  background: var(--ow-color-accent-soft);
+  color: var(--ow-color-accent-text);
+  font-weight: var(--ow-weight-semibold);
+}
+.ow-layers__preview {
+  color: var(--ow-color-text-muted);
+  font-weight: var(--ow-weight-regular);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* Canvas */
+.ow-canvas-area {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--ow-color-surface-sunken);
+}
+.ow-canvas {
+  flex: 1;
+  min-height: 0;
+}
+.ow-canvas-note {
+  margin: 0;
+  padding: var(--ow-space-2) var(--ow-space-4);
+  font-size: var(--ow-text-sm);
+  background: var(--ow-color-info-soft);
+  color: var(--ow-color-info);
+  border-bottom: var(--ow-border);
+}
+
+/* Inspector */
+.ow-inspector {
+  padding: var(--ow-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ow-space-4);
+}
+.ow-inspector__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ow-space-2);
+  padding-bottom: var(--ow-space-2);
+  border-bottom: var(--ow-border);
+}
+.ow-inspector__head h3 {
+  font-size: var(--ow-text-lg);
+}
+.ow-inspector__actions {
+  display: flex;
+}
+.ow-inspector__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ow-space-3);
+}
+.ow-inspector__section h4 {
+  font-size: var(--ow-text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ow-color-text-muted);
+}
+.ow-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ow-space-1);
+}
+.ow-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--ow-space-2);
+}
+.ow-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--ow-space-1);
+}
+.ow-grid-4 .ow-field__label {
+  font-size: var(--ow-text-xs);
+  font-weight: var(--ow-weight-regular);
+  color: var(--ow-color-text-muted);
+}
+.ow-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--ow-space-2);
+}
+
+/* Status bar */
+.ow-statusbar {
+  display: flex;
+  align-items: center;
+  gap: var(--ow-space-4);
+  padding: 0 var(--ow-space-3);
+  background: var(--ow-color-surface);
+  border-top: var(--ow-border);
+  font-size: var(--ow-text-xs);
+  color: var(--ow-color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ow-statusbar .ow-pill {
+  font-size: var(--ow-text-xs);
+  padding: 0 var(--ow-space-2);
+}
+.ow-statusbar__message {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ow-color-text);
+}
+.ow-statusbar__message[data-tone="danger"] {
+  color: var(--ow-color-danger);
+}
+.ow-statusbar__message[data-tone="success"] {
+  color: var(--ow-color-success);
+}
+
+.ow-floating-notice {
+  position: fixed;
+  right: var(--ow-space-4);
+  bottom: calc(var(--ow-statusbar-height) + var(--ow-space-4));
+  z-index: 20;
+  max-width: 360px;
+  box-shadow: var(--ow-shadow-md);
+}
+
+/* Project JSON dialog */
+.ow-json {
+  font-family: var(--ow-font-mono);
+  font-size: var(--ow-text-xs);
+  min-height: 320px;
+  white-space: pre;
+}
+.ow-issues {
+  margin: var(--ow-space-2) 0;
+  padding-left: var(--ow-space-5);
+}
+
+/* ---- GrapesJS canvas chrome, restyled with our tokens ---------------- */
+.ow-canvas .gjs-editor,
+.ow-canvas .gjs-cv-canvas {
+  background: var(--ow-color-surface-sunken);
+}
+.ow-canvas .gjs-cv-canvas {
+  width: 100%;
+  height: 100%;
+  top: 0;
+}
+.ow-canvas .gjs-frame-wrapper {
+  box-shadow: var(--ow-shadow-md);
+}
+.ow-canvas .gjs-selected,
+.ow-canvas .gjs-selected-parent {
+  outline-color: var(--ow-color-accent) !important;
+}
+.ow-canvas .gjs-badge {
+  background-color: var(--ow-color-accent);
+  font-family: var(--ow-font-sans);
+  border-radius: var(--ow-radius-sm);
+}
+.ow-canvas .gjs-toolbar {
+  background-color: var(--ow-color-accent);
+  border-radius: var(--ow-radius-sm);
+}
+.ow-canvas .gjs-highlighter,
+.ow-canvas .gjs-highlighter-sel {
+  outline-color: var(--ow-color-accent);
+}
+.ow-canvas .gjs-placeholder-int {
+  background-color: var(--ow-color-accent);
+}
+.ow-canvas .gjs-one-bg {
+  background-color: var(--ow-color-surface);
+}

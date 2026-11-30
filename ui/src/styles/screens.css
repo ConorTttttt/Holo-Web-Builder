@@ -1,0 +1,221 @@
+/* App shell screens: welcome, dashboard, settings. Tokens only. */
+
+.ow-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ow-space-2);
+  font-weight: var(--ow-weight-semibold);
+  font-size: var(--ow-text-lg);
+}
+.ow-brand__mark {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ow-radius-md);
+  background: var(--ow-color-accent);
+  color: var(--ow-color-text-inverse);
+}
+
+/* ---- Welcome ---------------------------------------------------------- */
+.ow-welcome {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--ow-color-surface);
+}
+.ow-welcome__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--ow-space-5) var(--ow-space-8);
+}
+.ow-welcome__main {
+  flex: 1;
+  width: min(var(--ow-content-max), 100% - 2 * var(--ow-space-8));
+  margin: 0 auto;
+  padding: var(--ow-space-16) 0 var(--ow-space-12);
+}
+.ow-welcome__title {
+  font-size: var(--ow-text-3xl);
+  font-weight: var(--ow-weight-bold);
+  letter-spacing: -0.02em;
+  max-width: 14em;
+}
+.ow-welcome__lead {
+  margin-top: var(--ow-space-4);
+  font-size: var(--ow-text-xl);
+  color: var(--ow-color-text-muted);
+  max-width: 32em;
+}
+.ow-welcome__actions {
+  margin-top: var(--ow-space-8);
+}
+.ow-welcome__points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--ow-space-5);
+  margin: var(--ow-space-12) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ow-welcome__points li {
+  padding: var(--ow-space-5);
+  border: var(--ow-border);
+  border-radius: var(--ow-radius-lg);
+  background: var(--ow-color-bg);
+}
+.ow-welcome__points strong {
+  display: block;
+  margin-bottom: var(--ow-space-1);
+}
+.ow-welcome__note {
+  margin-top: var(--ow-space-8);
+  font-size: var(--ow-text-sm);
+}
+
+/* ---- App bar and pages ------------------------------------------------ */
+.ow-appbar {
+  display: flex;
+  align-items: center;
+  gap: var(--ow-space-6);
+  height: var(--ow-toolbar-height);
+  padding: 0 var(--ow-space-6);
+  background: var(--ow-color-surface);
+  border-bottom: var(--ow-border);
+}
+.ow-appbar__nav {
+  display: flex;
+  gap: var(--ow-space-1);
+  flex: 1;
+}
+.ow-appbar__link {
+  padding: var(--ow-space-2) var(--ow-space-3);
+  border-radius: var(--ow-radius-md);
+  color: var(--ow-color-text-muted);
+  text-decoration: none;
+  font-weight: var(--ow-weight-medium);
+}
+.ow-appbar__link:hover {
+  background: var(--ow-hover-overlay);
+  color: var(--ow-color-text);
+}
+.ow-appbar__link[aria-current="page"] {
+  color: var(--ow-color-accent-text);
+  background: var(--ow-color-accent-soft);
+}
+.ow-page {
+  min-height: 100%;
+}
+.ow-page__main {
+  width: min(var(--ow-content-max), 100% - 2 * var(--ow-space-6));
+  margin: 0 auto;
+  padding: var(--ow-space-8) 0 var(--ow-space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ow-space-6);
+}
+.ow-page__heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--ow-space-4);
+}
+.ow-page__heading h1 {
+  font-size: var(--ow-text-2xl);
+}
+.ow-section-block__title {
+  display: flex;
+  align-items: center;
+  gap: var(--ow-space-2);
+  font-size: var(--ow-text-lg);
+  margin-bottom: var(--ow-space-3);
+}
+.ow-section-block__intro {
+  margin-bottom: var(--ow-space-3);
+}
+.ow-empty {
+  display: flex;
+  gap: var(--ow-space-4);
+  align-items: flex-start;
+  padding: var(--ow-space-5);
+  border: 1px dashed var(--ow-color-border-strong);
+  border-radius: var(--ow-radius-lg);
+  background: var(--ow-color-surface);
+  color: var(--ow-color-text);
+}
+.ow-site-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ow-space-3);
+}
+.ow-site-card {
+  display: flex;
+  align-items: center;
+  gap: var(--ow-space-4);
+  padding: var(--ow-space-4);
+  background: var(--ow-color-surface);
+  border: var(--ow-border);
+  border-radius: var(--ow-radius-lg);
+  box-shadow: var(--ow-shadow-sm);
+}
+.ow-site-card__thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 44px;
+  border-radius: var(--ow-radius-md);
+  background: var(--ow-color-accent-soft);
+  color: var(--ow-color-accent);
+}
+.ow-site-card__body {
+  flex: 1;
+  min-width: 0;
+}
+.ow-site-card__name {
+  font-size: var(--ow-text-lg);
+}
+.ow-site-card__actions {
+  display: flex;
+  gap: var(--ow-space-2);
+}
+.ow-choice {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ow-space-2);
+}
+.ow-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ow-space-4);
+}
+.ow-settings h2 {
+  font-size: var(--ow-text-lg);
+}
+.ow-settings__actions {
+  display: flex;
+  gap: var(--ow-space-2);
+}
+.ow-deflist {
+  display: grid;
+  grid-template-columns: minmax(140px, max-content) 1fr;
+  gap: var(--ow-space-2) var(--ow-space-6);
+  margin: 0;
+}
+.ow-deflist dt {
+  color: var(--ow-color-text-muted);
+}
+.ow-deflist dd {
+  margin: 0;
+}
+.ow-missing {
+  align-items: flex-start;
+}
