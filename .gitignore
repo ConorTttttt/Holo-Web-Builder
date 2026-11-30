@@ -24,3 +24,16 @@
 .hc*
 .running
 .hc
+
+# OpenWeb Studio: local-only development state (conductor databases, keystores,
+# sandboxes, logs, test outputs). Never commit any of these.
+/.dev/
+.env
+.env.*
+*.pem
+*.key
+/ui/dist/
+/playwright-report/
+/test-results/
+/coverage/
+/exports/
