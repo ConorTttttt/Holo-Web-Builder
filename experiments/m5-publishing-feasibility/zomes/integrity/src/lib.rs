@@ -203,6 +203,18 @@ fn validate_site_release_link(
 }
 
 const IMMUTABLE: &str = "publishing records are immutable";
+
+/// ADR 0004: an author may delete only their OWN capability grant (session revocation).
+fn validate_delete(action: &TypedAction<DeleteData>) -> ExternResult<ValidateCallbackResult> {
+    let original = must_get_action(action.data.deletes_address.clone())?;
+    if original.action().author() != &action.header.author {
+        return invalid("Only the original author may delete a record");
+    }
+    match original.action().entry_type() {
+        Some(EntryType::CapGrant) => Ok(ValidateCallbackResult::Valid),
+        _ => invalid(IMMUTABLE),
+    }
+}
 pub const NOT_LATEST: &str =
     "release history must be linear: `previous` is not the latest release of this site on the author's chain";
 
@@ -270,9 +282,8 @@ pub fn validate(op: Op) -> ExternResult<ValidateCallbackResult> {
         FlatOp::CreateRecord(
             OpRecord::UpdateEntry { .. } | OpRecord::UpdatePrivateEntry { .. },
         ) => invalid(IMMUTABLE),
-        FlatOp::CreateRecord(OpRecord::DeleteEntry { .. } | OpRecord::DeleteLink { .. }) => {
-            invalid(IMMUTABLE)
-        }
+        FlatOp::CreateRecord(OpRecord::DeleteEntry { action, .. }) => validate_delete(&action),
+        FlatOp::CreateRecord(OpRecord::DeleteLink { .. }) => invalid(IMMUTABLE),
         FlatOp::CreateRecord(OpRecord::CreateLink {
             action, link_type, ..
         }) => match link_type {
@@ -283,8 +294,9 @@ pub fn validate(op: Op) -> ExternResult<ValidateCallbackResult> {
             invalid(IMMUTABLE)
         }
         FlatOp::Update(_) => Ok(ValidateCallbackResult::Valid),
-        // (The product zome keeps ADR 0004's own-CapGrant delete; omitted here.)
-        FlatOp::Delete(_) => invalid(IMMUTABLE),
+        // ADR 0004 (as in the product zome): only the author's own CapGrant may be deleted
+        // (needed to revoke signing grants; added in M5 implementation).
+        FlatOp::Delete(OpDelete { action }) => validate_delete(&action),
         FlatOp::Link(OpLink::CreateLink { action, link_type }) => match link_type {
             LinkTypes::SiteReleases => validate_site_release_link(&action),
         },
