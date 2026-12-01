@@ -1,0 +1,18 @@
+manifest_version: '0'
+name: openweb_publishing
+description: OpenWeb Studio public release records (separate from the private website app; ADR 0014)
+roles:
+- name: publishing
+  provisioning:
+    strategy: create
+    deferred: false
+  dna:
+    path: ../../dnas/publishing/workdir/openweb_publishing.dna
+    modifiers:
+      network_seed: null
+      properties: null
+    installed_hash: null
+    clone_limit: 0
+allow_deferred_memproofs: false
+bootstrap_url: null
+relay_url: null

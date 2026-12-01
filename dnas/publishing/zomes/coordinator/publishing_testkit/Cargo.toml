@@ -1,0 +1,19 @@
+[package]
+name = "publishing_testkit"
+version = "0.0.1"
+edition = "2021"
+# TEST-ONLY coordinator zome. Never listed in dna.yaml or shipped in the hApp.
+# Sweettest attaches it next to the production coordinator to commit records
+# directly (bypassing every coordinator check) and to probe the network as a peer.
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "publishing_testkit"
+
+[dependencies]
+hdk = { workspace = true }
+serde = { workspace = true }
+holochain_serialized_bytes = { workspace = true }
+serde_bytes = { workspace = true }
+publishing_integrity = { workspace = true }

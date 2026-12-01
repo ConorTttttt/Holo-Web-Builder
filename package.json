@@ -6,10 +6,10 @@
   ],
   "scripts": {
     "build:zomes": "bash scripts/build-zomes.sh",
-    "build:happ": "npm run build:zomes && hc app pack workdir --recursive",
+    "build:happ": "npm run build:zomes && hc app pack workdir --recursive && hc app pack workdir/publishing --recursive",
     "build:ui": "npm run build --workspace ui",
     "test": "npm run build:happ && npm run test:sweettest",
-    "test:sweettest": "cargo test -p site_builder_integrity -p site_builder -- --test-threads=1",
+    "test:sweettest": "cargo test -p site_builder_integrity -p site_builder -p publishing -- --test-threads=1",
     "test:unit": "vitest run",
     "test:contract": "npm run build:happ && npm run build:ui && vitest run --config vitest.contract.config.ts",
     "test:e2e": "npm run build:happ && npm run build:ui && cd ui && playwright test",

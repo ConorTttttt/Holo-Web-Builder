@@ -1,0 +1,18 @@
+manifest_version: '0'
+name: openweb_publishing
+integrity:
+  network_seed: null
+  properties:
+    protocol: openweb-publishing/1
+  zomes:
+  - name: publishing_integrity
+    hash: null
+    path: ../../../target/wasm32-unknown-unknown/release/publishing_integrity.wasm
+    dependencies: null
+coordinator:
+  zomes:
+  - name: publishing
+    hash: null
+    path: ../../../target/wasm32-unknown-unknown/release/publishing.wasm
+    dependencies:
+    - name: publishing_integrity

@@ -5710,6 +5710,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "publishing"
+version = "0.0.1"
+dependencies = [
+ "hdk",
+ "holochain",
+ "holochain_serialized_bytes",
+ "publishing_integrity",
+ "publishing_testkit",
+ "serde",
+ "serde_bytes",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "publishing_integrity"
+version = "0.0.1"
+dependencies = [
+ "hdi",
+ "holochain_serialized_bytes",
+ "serde",
+ "serde_bytes",
+]
+
+[[package]]
+name = "publishing_testkit"
+version = "0.0.1"
+dependencies = [
+ "hdk",
+ "holochain_serialized_bytes",
+ "publishing_integrity",
+ "serde",
+ "serde_bytes",
+]
+
+[[package]]
 name = "quick-error"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

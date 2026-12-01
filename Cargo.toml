@@ -25,5 +25,8 @@ version = "0.7.1"
 [workspace.dependencies.site_builder]
 path = "dnas/site_builder/zomes/coordinator/site_builder"
 
+[workspace.dependencies.publishing_integrity]
+path = "dnas/publishing/zomes/integrity/publishing"
+
 [workspace.dependencies.site_builder_integrity]
 path = "dnas/site_builder/zomes/integrity/site_builder"
