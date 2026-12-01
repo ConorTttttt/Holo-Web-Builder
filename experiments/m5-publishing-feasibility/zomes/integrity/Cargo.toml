@@ -1,0 +1,15 @@
+[package]
+name = "pubfeas_integrity"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "pubfeas_integrity"
+
+[dependencies]
+hdi = { workspace = true }
+serde = { workspace = true }
+holochain_serialized_bytes = { workspace = true }
+serde_bytes = { workspace = true }

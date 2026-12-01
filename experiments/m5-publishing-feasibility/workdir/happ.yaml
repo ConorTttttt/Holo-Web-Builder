@@ -1,0 +1,18 @@
+manifest_version: '0'
+name: openweb_publishing_feasibility
+description: SYNTHETIC architecture-gate experiment; never shipped
+roles:
+- name: publishing
+  provisioning:
+    strategy: create
+    deferred: false
+  dna:
+    path: ./openweb_publishing_feasibility.dna
+    modifiers:
+      network_seed: null
+      properties: null
+    installed_hash: null
+    clone_limit: 0
+allow_deferred_memproofs: false
+bootstrap_url: null
+relay_url: null
