@@ -69,3 +69,44 @@ on `site_id` and digests, not on action hashes.
   - It moves the **latest saved revision only**. Signed history, website identities
     (action hashes) and authorship stay with the old cell.
   - It is therefore **not** a full migration and must not be described as one.
+
+## Milestone 5: publishing app added alongside (no website DNA change)
+
+> **WARNING: in holochain 0.7.1, uninstalling an app DELETES its cell databases**
+> (`conductor.rs` `uninstall_app` → `delete_cell_databases`).
+> - Never uninstall `openweb_studio`: that would delete the private websites and their
+>   signed history.
+> - Never uninstall `openweb_publishing`: that would delete the private publication
+>   bindings.
+> - Use `disableApp` / `enableApp` (or `--publishing disabled`) instead.
+> - The launcher contains no uninstall call, and a test asserts it never logs one.
+
+**What happens when an M5 launcher first opens an M4 data directory:**
+- The website app, website DNA (`uhC0k1Png…DB67I`), network seed, agent and data are
+  untouched.
+- `publishing.json` is written first: the publishing DNA bundle hash and a private
+  `openweb-publishing-local-<random>` seed.
+- The `openweb_publishing` app is then installed **for the same agent key**, enabled and
+  granted.
+
+**Lifecycle cases:**
+- **Repeated start:** no second install.
+- **Crash between install and enable:** enabled on the next start.
+- **Crash after writing `publishing.json`:** installed on the next start with the
+  recorded seed.
+- **`publishing.json` naming another publishing DNA or network:** publishing is
+  `unavailable`, and nothing is changed or reset. The editor keeps working.
+
+**Evidence** (`ui/tests/contract/m5-upgrade.test.ts`, run against the **original M4
+launcher** built from tag `m4-portability-and-export`):
+- The M4 website chain is an **unchanged prefix** after the upgrade, a release, restarts
+  and rollback. Only launcher session-grant `CapGrant`/`Delete` pairs are appended, as on
+  every launcher start since M2.
+- The M4 launcher reopens the upgraded directory with identical websites, revisions,
+  contents and image.
+- Publishing disabled → the editor API works. Re-enabled → the release is intact.
+
+**DNA hashes:**
+- Website: unchanged, `uhC0k1Png_QbXJTmEb7yUKg880W25DodEAtpbkgbI6Rr8J7-DB67I`.
+- Publishing: new bundle hash `uhC0kWmDqBXtUB8gxlMFlWfhg-xXMtBThuhB1vLe7CE8iXS_ZGTDs`.
+  Each installation's publishing *network* hash also depends on its seed.

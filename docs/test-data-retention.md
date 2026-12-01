@@ -1,7 +1,15 @@
-# Test-data retention policy (proposed, Milestone 5)
+# Test-data retention policy (approved, Milestone 5)
 
-_Status: **proposed for owner approval**. Until approved, nothing is deleted without
-explicit approval of the exact list, as in M4 and M5._
+_Status: **approved by the owner** (M5 implementation authorisation §13), with these
+boundaries:
+- only positively identified, disposable, project-owned test data may be removed
+  automatically;
+- meaningful failure evidence is preserved;
+- benchmark results, patches, scripts and representative fixtures are preserved;
+- developer-created website databases are never removed automatically;
+- active conductor data is never removed;
+- unexpected resolved paths and symbolic links are rejected;
+- the Downloads recovery copy is never deleted._
 
 ## 1. Classes of local data
 
@@ -12,10 +20,11 @@ explicit approval of the exact list, as in M4 and M5._
 | C. Disposable test conductors | `.dev/r/<id>/c`, `.dev/t/<id>/c` | synthetic keys and data created by tests | Eligible for removal (§2) |
 | D. Evidence | `.dev/logs/**`, `.dev/r/<id>/*.log`, `.dev/t/<id>/{launcher.log,state.json}`, `.dev/playwright/` | logs, summaries, configs, screenshots | Kept for the current and previous milestone. Older evidence is summarised in reports, then eligible on approval. |
 | E. Build artefacts | `target/`, `.dev/m3-baseline-target/`, `.dev/advisory-candidate/` | rebuildable binaries | Rebuildable. Removal does not need data approval, but is reported (size). |
-| F. Benchmark worktree | `.dev/m3-baseline` | source at tag `m3-private-persistence` + committed patch | Reproducible (verified M5). Removal proposed after owner approval. |
+| F. Benchmark worktree | `.dev/m3-baseline` | source at tag `m3-private-persistence` + committed patch | Reconstructible: `scripts/m4-revision-bench.sh` re-creates it (verified M5). Removed with `git worktree remove` after the owner's approval; a benchmark run re-creates it, and it is removed again afterwards. |
+| F2. M4 launcher worktree | `.dev/m4-launcher` | tag `m4-portability-and-export` source (+ copied UI build and hApp), used by `ui/tests/contract/m5-upgrade.test.ts` | Reconstructible by the test itself; remove with `git worktree remove` when no longer needed (needs no data approval: no user data) |
 | G. Committed fixtures | `ui/tests/fixtures/**`, `docs/milestone-reports/*-screenshots/` | representative data | Never deleted by cleanup. |
 
-## 2. Rule for class C (proposed standing approval)
+## 2. Rule for class C (standing approval, within the owner's boundaries above)
 
 A directory may be removed by `scripts/clean-test-runs.ts` **only if all of these hold**,
 and the removal is recorded in the next report:

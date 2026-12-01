@@ -187,18 +187,34 @@ nothing automatically from other origins. Publishing and hosting are planned.
 - **The exported website runs with no Holochain, launcher, editor or network.** This was
   tested with both conductors stopped, behind a throwaway loopback static server.
 
-## 8. Publishing (Milestone 5) — PROPOSED, awaiting approval at the architecture gate
+## 8. Publishing (Milestone 5)
 
-Nothing in sections 1–7 has changed. The proposal (ADR 0014):
-- keep the website DNA and app (`openweb_studio`) unchanged;
-- add a **separate publishing DNA in its own app** (`openweb_publishing`), installed
-  additively for the **same agent key**;
-- the launcher reads the saved revision from the website cell and commits every
-  publishing record in **one** call to the publishing cell;
-- the website DNA keeps its per-installation network seed. The publishing DNA uses one
-  shared seed (test seeds only during development).
+**ADR 0014 accepted:**
+- The website DNA and app (`openweb_studio`) are unchanged.
+- A **separate publishing DNA in its own app** (`openweb_publishing`) is installed
+  additively for the **same agent key**.
 
-Future authenticity records (domains, credentials, rotation, reports) would live in
-separate trust DNA(s) (ADR 0015).
+```
+ Browser ──typed endpoints──▶ Launcher ── reads ──▶ website cell (private, per-installation network)
+                                   └──── one atomic write ──▶ publishing cell (public releases; local-only
+                                                              or explicit synthetic test network)
+```
 
-Evidence: `docs/milestone-reports/m5-architecture-gate.md`.
+- **Publish:**
+  1. `prepare` reads the saved revision and images from the website cell (read-only).
+  2. It regenerates the website files with the deterministic exporter and computes the
+     fingerprint.
+  3. It issues a bound confirmation.
+  4. `confirm` commits [site] + release + link + private binding in **one** publishing
+     call. Retries replay by op id.
+- **Ordering:** the integrity layer rejects branches and stale predecessors
+  (agent-activity walk; ADR 0016).
+- **Peer receipt:** signed validation receipts from other agents ("Received by N other
+  peers").
+- **Verification:** `openweb-release-verification/1` (ADR 0017), in the UI, in the CLI
+  and as a library. Files never leave the verifier's machine.
+- **Lifecycle:**
+  - additive install, recorded intent (`publishing.json`), idempotent restarts;
+  - disable/enable only. **Never uninstall**: uninstall deletes databases.
+- **Future trust records:** separate DNAs referencing public websites and releases
+  (ADR 0015).

@@ -33,6 +33,9 @@ nix develop -c npm run lint:zomes         # clippy with the build flags (never b
 nix develop -c npm run dev:launcher       # run the app (development only)
 nix develop -c bash scripts/verify-m3.sh  # M3 verification, logs in .dev/logs/verify-m3
 nix develop -c bash scripts/verify-m4.sh  # full M4 verification (supersets M3), logs in .dev/logs/verify-m4
+nix develop -c bash scripts/verify-m5.sh  # full M5 verification (supersets M4), logs in .dev/logs/verify-m5
+nix develop -c node scripts/openweb-verify.ts --files <zip> --evidence <json> --network <dna>   # verifier CLI
+nix develop -c node scripts/scan-artifacts.ts   # credential-shape scan of preserved artifacts
 nix develop -c bash scripts/m4-revision-bench.sh <label>   # revision benchmark (ignored Sweettest)
 nix develop -c node ui/tests/fixtures/archives/generate.ts # regenerate the M4 archive/export fixtures
 nix develop -c cargo fmt --all -- --check
@@ -111,20 +114,36 @@ nix develop -c cargo fmt --all -- --check
   always comes from entry content, never from action metadata.
 - The `io-stats` coordinator feature is benchmark-only: never in `dna.yaml` or the hApp.
 
-## Publishing gate (M5) — ADR 0014/0015 are PROPOSED, not approved
-- Until the owner approves ADR 0014: add NO publishing entry types to any product zome,
-  change no product DNA, and never install anything into a developer data directory.
-- `experiments/m5-publishing-feasibility/` is SYNTHETIC: its own Cargo workspace, never a
-  member of the product workspace, never in `workdir/happ.yaml`. Verify with
-  `nix develop -c bash scripts/verify-m5-gate.sh`.
-- Two integrity zomes cannot be linked into one native test binary (`__num_entry_types`
-  symbol clash): test other DNAs through their WASM with wire-type mirrors.
-- Never uninstall an app to "roll back": in 0.7.1 uninstall deletes the cell databases.
-  Disable instead. `dumpFullState` returns capability secrets: admin-only, never logged.
-- Sweettest `exchange_peer_info` (batch) never completes when DNAs are not on every
-  conductor (per-installation website seeds); inject peers and wait per cell instead.
-- The advisory candidate conductor (`.dev/advisory-candidate/bin/holochain`) is for
-  isolated evaluation only; the project pin stays Holonix 0.7.1 until the owner decides.
+## Publishing invariants (M5) — ADR 0014 (accepted), 0016, 0017
+- Two apps, one agent: `openweb_studio` (website DNA, UNCHANGED, hash `uhC0k1Png…DB67I`) and
+  `openweb_publishing` (publishing DNA `dnas/publishing/`). Never move private authoring
+  data to the publishing network. Never add publishing types to the website DNA.
+- **NEVER uninstall an app** (installation, migration, recovery, rollback, tests on real
+  data): in holochain 0.7.1 uninstall DELETES its databases. Use disable/enable.
+- Publishing writes happen in ONE `publish` zome call (site + release + link + binding).
+  The publishing flow may only READ the website cell (`WEBSITE_READ_FUNCTIONS`).
+- Confirmations are issued by the launcher (`prepare`) and bound to website, saved
+  revision, regenerated manifest/digest, public identity and previous release. The browser
+  never sends digests, cell ids, agents or function names.
+- Release ordering is an integrity rule (agent-activity walk, ADR 0016); still never claim
+  global linearity. "Latest" is always "latest known to this verifier".
+- Peer status comes only from signed validation receipts; "hosted" never exists in M5.
+- The verifier (`shared/release-verify.ts`) imports nothing from ui/; it reports separate
+  properties; domain/identity/organisation/credential/revocation/safety stay
+  `not-implemented`. Never show "secure", "phishing protected" or "verified business".
+- Publishing networks: local-only by default; synthetic test networks only via
+  `--publishing-network openweb-publishing-test-<hex>` + loopback `--bootstrap-url`.
+- The test-only `publishing_testkit` coordinator must never be added to `dna.yaml`.
+- `experiments/m5-publishing-feasibility/` stays SYNTHETIC and outside the product workspace.
+- Two integrity zomes cannot be linked into one native test binary (`__num_entry_types`).
+- Admin dumps (`dumpFullState` …) contain capability secrets: never write them to disk or
+  logs; never redirect launcher stdout (launch links) into preserved logs. Run
+  `node scripts/scan-artifacts.ts` (also a verify step). docs/security/diagnostic-data.md.
+- Sweettest batch `exchange_peer_info` never completes when DNAs differ per conductor;
+  inject peers and wait per cell. Playwright: a restarted launcher keeps its port, so go to
+  `about:blank` before opening a new launch link (fragment-only navigation does not reload).
+- The advisory candidate conductor (`.dev/advisory-candidate/bin/holochain`) is for isolated
+  evaluation only; the project pin stays Holonix 0.7.1 until an official stable release.
 
 ## Network and privacy
 - Dev/test networks: project-owned loopback bootstrap/relay plus a random network seed.

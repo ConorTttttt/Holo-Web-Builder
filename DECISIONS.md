@@ -44,12 +44,35 @@ Verbatim authorisation: `docs/plan/2026-12-01-milestone-5-authorisation.md`.
 | Publishing architecture | Option B provisionally favoured. **Gate: approval needed** before the final publishing integrity schema or any change to user databases | ADR 0014 **proposed**. T03 below is unchanged until approved |
 | Website authenticity ("OpenWeb Trust") | Research and threat model only; no implementation beyond signed publication and verification | ADR 0015 **proposed**; research docs |
 
+### A3. Owner decisions recorded in Milestone 5 implementation (1 December 2026)
+Verbatim: `docs/plan/2026-12-01-milestone-5-implementation-authorisation.md`.
+
+| Topic | Decision | Applied |
+|---|---|---|
+| ADR 0014 | **Approved:** separate publishing DNA in its own app, same agent key; website DNA, seeds, agents, history and assets preserved | Implemented (`dnas/publishing/`, app `openweb_publishing`). Supersedes T03 for publishing |
+| Publishing schema | **Approved** minimal schema; no display name, no hosting locator; no domains, credentials, hosting or assessments | Implemented. Explicit `protocol` (DNA property) and `schema_version` |
+| ADR 0015 | **Approved in principle:** future trust records in separate, versioned protocols and DNAs; verifier reports separate properties | ADR 0017; no trust or identity entry types |
+| Release ordering | Prototype a stricter rule; adopt only if reliable and reasonably scalable | **Adopted** (ADR 0016) with measured costs and documented limits |
+| Retention policy | **Approved** with boundaries (positively identified disposable data only; keep failure evidence, benchmarks, patches, fixtures; never developer databases, active conductor data or the Downloads copy) | `docs/test-data-retention.md` marked approved |
+| `.dev/m3-baseline` | **Removal approved** after reconstruction check | Reconstruction verified; removed with `git worktree remove` (5.2 MB) |
+| Conductor | Keep Holonix 0.7.1; **do not adopt** the self-built candidate; wait for an official stable release; draft 05 for human review, not sent | Candidate kept for evaluation only; advisory-assessment.md §6–7 |
+| Diagnostics | Follow up the `dumpFullState` incident; allowlisted diagnostics only; regression tests | `docs/security/diagnostic-data.md`; scanner + tests |
+
+**Reversible engineering decisions made in M5** (routine; listed for review):
+- **Default publishing network:** local-only (private random seed per installation).
+  Synthetic test networks need explicit flags.
+- **Peer status** comes from signed validation receipts.
+- **Confirmation tokens** live in launcher memory for 10 minutes, and are invalidated by
+  a restart.
+- **Publishing language:** not stored. The release-history export regenerates the files
+  and checks the fingerprint, asking for the language if it differs.
+
 ## B. Reversible engineering defaults (review at plan gate)
 | ID | Decision | Default / rationale |
 |---|---|---|
 | T01 | Editor | GrapesJS core + React/TypeScript/Vite; JSON round-trip spike; no Studio SDK. |
 | T02 | Holochain | Official compatible 0.7.1 family as verified 30 Nov 2026; recheck and pin coherent versions at setup. |
-| T03 | Persistence | One DNA, one integrity/coordinator pair; private source-chain draft revisions and explicit immutable public owner/release records. |
+| T03 | Persistence | Private website data: one DNA, one integrity/coordinator pair (unchanged). **Public releases: a separate publishing DNA and app under the same agent (ADR 0014, approved M5).** |
 | T04 | First public proof | Two real agents share only public release records; independent static server delivers files. |
 | T05 | Assets | Local small image fixtures and portable archive; no IPFS/S3/cloud required. |
 | T06 | Contracts | Typed adapters, stable IDs, bounded inputs, versioned editable backup and manifest. |

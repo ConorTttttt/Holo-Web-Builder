@@ -196,13 +196,27 @@ are unchanged from M2.
   planned for M5. Public records must not contain private site ids, revision hashes,
   asset content or credentials.
 
-## 7. Publishing schema (Milestone 5) — PROPOSED, not committed
+## 7. Publishing DNA (Milestone 5)
 
-See ADR 0014 §7. Records:
-- `PublishedSite` (public);
-- `Release` (public);
-- `PublishBinding` (private, with a 32-byte nonce);
-- the `SiteReleases` link.
+**Separate DNA and app** (ADR 0014, accepted): `openweb_publishing`.
+- Bundle hash: `uhC0kWmDqBXtUB8gxlMFlWfhg-xXMtBThuhB1vLe7CE8iXS_ZGTDs`.
+- Properties: `{ protocol: "openweb-publishing/1" }`.
 
-The product DNA is unchanged until the owner approves. The synthetic feasibility schema
-is in `experiments/m5-publishing-feasibility/zomes/integrity/src/lib.rs`.
+The full specification is in [`formats/publishing-protocol.md`](formats/publishing-protocol.md).
+
+| Record | Visibility | Fields |
+|---|---|---|
+| `PublishedSite` | public | `schema_version` |
+| `Release` | public | `schema_version`, `site`, `previous?`, `manifest_format`, `digest_algorithm`, `manifest_digest[32]` |
+| `PublishBinding` | **private** | `schema_version`, `nonce[32]`, `op_id`, `private_site_id`, `private_revision`, `published_site`, `release` |
+| `SiteReleases` link | public | site → release, empty tag |
+
+**Where each rule runs:**
+- **Every validator:** types, versions, format, algorithm and digest length; same-author
+  site and previous references; same-site previous; link base, target, author and tag;
+  immutability (except the own-`CapGrant` delete).
+- **Agent-activity authorities and the author:** release ordering (ADR 0016).
+- **Author only:** `PublishBinding` content.
+
+Coordinator functions: §5 of the protocol document. Launcher endpoints:
+`/api/publish/{status,state,prepare,confirm}`, `/api/verify/evidence`.

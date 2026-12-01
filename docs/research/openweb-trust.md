@@ -188,3 +188,28 @@ The reasons for keeping them apart are in ADR 0015.
   decision first on who runs verifiers.
 - **Defer reporting networks** until identity, Sybil resistance and moderation are
   decided.
+
+## 6. Integration points for future protocols (owner M5 implementation §15)
+
+Nothing below is implemented. Each item is a separate, independently versioned protocol
+that **references** M5 identifiers. None of them adds fields to `openweb-publishing/1`.
+
+| Future capability | Integration point with M5 | Notes |
+|---|---|---|
+| Domain-control attestations | Subject (`PublishedSite` hash, publisher key, domain). Issued by an independent verifier after an ACME-style challenge bound to both | domain-verification.md |
+| W3C Verifiable Credentials | VC 2.0 envelope for every third-party claim; `credentialSubject.id` = publisher key or public website; `validFrom`/`validUntil` | The verifier adds properties 9+ ("domain control: verified by V until …") |
+| Organisation identity | A credential about a publisher key from an issuer the *reader* chooses | Never inferred from a key or a release |
+| Key rotation | A successor statement signed by the current key, naming a new key for a public website | Needs the identity-recovery decision. Old releases stay attributable to the old key |
+| Ownership transfer | Successor statement + recipient acceptance; verifiers follow the chain of statements | A new owner publishes under a *new* public website, or the transfer record links the two |
+| Revocation | Bitstring Status List for credentials; revocation notices for attestations | Verifier: unknown status = not established |
+| Compromise recovery | A compromise notice by the key or a designated recovery party: "releases after time T are not authorised" | Verifiers evaluate releases against notices; immutable history keeps the evidence |
+| Credential expiry | `validUntil`, plus freshness of the evidence (`observedAt`, already in M5 evidence) | Property 8 already handles stale evidence |
+| Browser verification | Extension or gateway running `openweb-release-verification/1` outside the page, with an expected website or publisher from a domain attestation | An on-page badge is never evidence |
+| Distributed threat intelligence | Reports reference a public website hash and a release digest ("this content"), in a separate network | Sybil, moderation and privacy constraints: decentralised-threat-intelligence.md |
+
+**What M5 already provides for these protocols:**
+- **Stable identifiers:** network, public website, release, publisher.
+- **Versioning:** `protocol`, `schema_version`, `manifest_format`, `digest_algorithm`.
+- **Ownership and ordering rules** enforced by validation.
+- **A verifier** that reports separate properties and leaves room for new ones without
+  changing the meaning of existing ones.

@@ -3,7 +3,8 @@
 A local-first, no-code static website builder built on Holochain. **Private, unreleased,
 not production-ready.** No project licence has been selected yet (see `DECISIONS.md`, D07).
 
-**Current state: Milestone 4, portable projects and static website export.** There is a
+**Current state: Milestone 5, verifiable decentralised publishing** (on top of Milestone 4,
+portable projects and static website export). There is a
 React application (welcome, dashboard, settings) with a three-panel visual editor built on
 GrapesJS core, plus a **development-only** launcher that connects the UI to a real local
 Holochain conductor.
@@ -23,8 +24,22 @@ entries, readable only by your conductor. The app supports:
 - **Preview** of the generated website at desktop, tablet and mobile widths, isolated from
   the app.
 
-Everything works without internet access. Publishing comes later (Milestone 5); exporting
-does not publish or host anything.
+- **Publish** (Milestone 5) records a **signed public release** of one saved version. It
+  is recorded in a **separate publishing app** under the same Holochain agent; your
+  private websites and their history are never moved or changed.
+  - The release states the website files' fingerprint, and nothing else about your
+    private data ([protocol](docs/formats/publishing-protocol.md)).
+  - Another installation on the same (synthetic, isolated) publishing network can
+    retrieve the release.
+  - **Verify website files** checks separately supplied files against a release and
+    reports each property separately
+    ([verification](docs/formats/release-verification.md); CLI `scripts/openweb-verify.ts`).
+  - Recording a release is **not hosting**: nothing is put online. A matching release
+    does not mean a website is safe or belongs to an organisation.
+
+Everything works without internet access. Publishing networks are local-only by default.
+Synthetic test networks run on a project-owned loopback bootstrap. No public network is
+used.
 Verified results: [`docs/milestone-reports/`](docs/milestone-reports/).
 
 Specification: [`START_HERE.md`](START_HERE.md), [`DESIGN_BRIEF.md`](DESIGN_BRIEF.md),
@@ -146,7 +161,9 @@ docs/                         architecture, frontend, editor integration, design
 
 ## What is deliberately not implemented yet
 
-Publishing releases (M5), independent hosting (M6), full revision-history export,
+Website hosting, custom domains and domain verification (M6+), publisher identity
+verification, key rotation, ownership transfer, revocation, browser verification,
+phishing reporting, full revision-history export,
 identity recovery, desktop packaging, multiple pages, collaboration, deleting websites,
 encryption at rest. The UI shows these as
 unavailable (or omits them) and says when they arrive.

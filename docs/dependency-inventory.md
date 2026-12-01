@@ -176,3 +176,21 @@ The TSV files were produced from these outputs (see headers in each file).
   - `noq-*` 1.5.0;
   - rusqlite 0.37.0.
   Details: `security/advisory-assessment.md` §6.
+
+## Milestone 5 implementation (1 December 2026)
+- **No new npm or Rust dependency and no version change.** `Cargo.lock` changed only to
+  add the new workspace crates:
+  - `publishing_integrity`;
+  - `publishing`;
+  - `publishing_testkit` (test-only, never in the hApp).
+  They use only already-pinned crates: hdi 0.8.1, hdk 0.7.1, serde, serde_bytes,
+  holochain_serialized_bytes; dev: holochain 0.7.1, tokio, serde_json.
+- **New TypeScript modules** use only existing dependencies:
+  - `shared/release-verify.ts` (verifier; Web Crypto SHA-256; the project's strict ZIP
+    reader);
+  - `scripts/openweb-verify.ts` (CLI);
+  - `scripts/lib/artifact-scan.ts`, `scripts/scan-artifacts.ts`;
+  - `scripts/launcher/publishing.ts`;
+  - `ui/src/publishing/*`.
+- **Advisory candidate conductor:** evaluation only, **not adopted** (owner decision).
+  Build inputs, binary fingerprint and results: `security/advisory-assessment.md` §6–7.

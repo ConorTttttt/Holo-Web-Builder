@@ -37,3 +37,6 @@
 /test-results/
 /coverage/
 /exports/
+
+# Representative synthetic release fixtures (M5): website files ZIPs are committed on purpose.
+!/ui/tests/fixtures/verification/*.zip

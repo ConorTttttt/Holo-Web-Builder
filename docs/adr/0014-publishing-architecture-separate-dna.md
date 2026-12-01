@@ -1,9 +1,20 @@
 # ADR 0014: Publishing architecture: a separate publishing DNA beside the unchanged website DNA
 
-- **Status:** **PROPOSED, awaiting owner approval** (Milestone 5 architecture gate).
-  Nothing here has changed any existing integrity zome, DNA, hApp or user database. The
-  feasibility code is synthetic and lives outside the product workspace
-  (`experiments/m5-publishing-feasibility/`).
+- **Status:** **ACCEPTED** by the owner on 1 December 2026
+  (`docs/plan/2026-12-01-milestone-5-implementation-authorisation.md` §2). Implemented in
+  Milestone 5: `dnas/publishing/`, app `openweb_publishing`, publishing DNA bundle hash
+  `uhC0kWmDqBXtUB8gxlMFlWfhg-xXMtBThuhB1vLe7CE8iXS_ZGTDs`. The website DNA is unchanged
+  (`uhC0k1Png_QbXJTmEb7yUKg880W25DodEAtpbkgbI6Rr8J7-DB67I`).
+- **Differences between this proposal and the implementation:**
+  - the release-ordering rule was added after the stricter-validation investigation
+    (ADR 0016);
+  - `properties: { protocol: "openweb-publishing/1" }` in the DNA;
+  - the coordinator refuses a reused `op_id` with different content (`OP_ID_CONFLICT`),
+    and checks the confirmed public identity (`expected_site`);
+  - the ADR 0004 own-`CapGrant` delete rule is kept;
+  - the launcher installs the app on a **local-only** network by default. Synthetic test
+    networks need explicit configuration.
+  The text below is the proposal as approved, kept for the record.
 - **Supersedes (if approved):** the single-DNA default T03 in `DECISIONS.md` ("One DNA, one
   integrity/coordinator pair"). That default would remain true for the private website
   DNA, and publishing would become a second DNA. This is a deliberate change to an

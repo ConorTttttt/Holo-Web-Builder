@@ -168,3 +168,59 @@ do and do not protect:
   `@import` and scripts are all refused. The CSP (`img-src 'self' data: blob:`,
   `connect-src 'self'`) blocks external loads even if markup slipped through. Browser
   tests fail on any request that leaves 127.0.0.1, in every suite.
+
+## Publishing (Milestone 5)
+
+**What becomes public when a person records a release** (publishing network peers only;
+ADR 0014, `formats/publishing-protocol.md`):
+- the `PublishedSite` record (no content) and the `Release` record:
+  - public website id;
+  - previous release;
+  - manifest format and digest algorithm;
+  - **the SHA-256 fingerprint of the website's file list**;
+- the `SiteReleases` link;
+- public action metadata of every publishing action:
+  - the **publisher's agent key**;
+  - **timestamps**;
+  - chain sequence numbers;
+  - the existence, but not the content, of private `PublishBinding` entries.
+
+**What never becomes public** (tested: Sweettest two-agent tests, Playwright
+evidence scan):
+- private website UUIDs;
+- private revision hashes;
+- project JSON;
+- website names;
+- image bytes and salts;
+- local paths;
+- credentials, secrets and tokens.
+The private binding (`PublishBinding`) stays on the author's chain. Another agent sees its
+action, never its content.
+
+**Known-content confirmation review:**
+
+| Hash that becomes public | Could someone confirm a guess? | Mitigation |
+|---|---|---|
+| `PublishBinding` entry hash (in its public action) | Without a nonce: yes, by guessing private site id + revision + op id | 32-byte CSPRNG nonce: no |
+| `PublishedSite` entry hash | Identical content for everyone (`{schema_version: 1}`), so it reveals nothing | — |
+| `Release` content | Public by design | — |
+| **The manifest fingerprint** | **Yes**: anyone holding candidate website files (e.g. a copy, or a guess built from a template plus a name) can check whether a release declares exactly those files | **Residual, by design.** Matching files is the purpose of the fingerprint. Release only websites you intend to make public: until it is hosted, a release still lets anyone with the exact files confirm what you released |
+
+**Same agent key across networks.**
+- The publishing key is the same agent key that signs the person's private website
+  chain (ADR 0014).
+- The website network is private to the installation, so today no stranger sees both.
+- **Separate networks are not cryptographic unlinkability.** Anyone who ever sees both,
+  such as the person's own future devices, a backup, or a future shared website network,
+  can link private activity to public releases.
+- A separate publishing key is possible later, together with the open identity-recovery
+  and rotation decision.
+
+**Permanence.**
+- Release records are immutable and may remain on peers indefinitely.
+- Removing website files from a host later does not remove the release record, which
+  keeps declaring that those files were released.
+- OpenWeb Studio does not promise anonymity or removal.
+
+**Disabling or rollback** disables the publishing app. It never uninstalls it:
+uninstalling deletes the private bindings (`database-transition.md`).

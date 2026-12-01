@@ -61,3 +61,34 @@
 - Other local processes running as the same user can read `.dev/` and could attach to the
   conductor admin port (it accepts the non-browser origin header from any local client).
   The launcher defends against browsers, not against same-user local malware.
+
+## Milestone 5: the publishing app
+
+- **Two apps, one agent.**
+  - `openweb_studio` (website) and `openweb_publishing` (publishing) run under the same
+    agent key.
+  - Each has its own **listed** capability grant and its own in-memory signing key.
+  - Website grant: the M3/M4 functions only.
+  - Publishing grant: `publish`, `my_publication`, `get_release`, `site_info`,
+    `site_history`, `release_receipts`.
+  - Both are revoked on stop, and stale ones on the next start.
+- **Separate endpoint table** (`scripts/launcher/publishing.ts`) with exact key sets.
+  - The browser never sends cell ids, agent keys, function names or digests to sign.
+  - Unit tests submit substituted fields; they are refused before any call.
+- **The website stays read-only during publishing.** The publishing endpoints can reach
+  the website cell only through `WEBSITE_READ_FUNCTIONS` (`get_site`, `load_revision`,
+  `get_asset`).
+- **Bound confirmations.**
+  - `prepare` regenerates the website files server-side from the selected saved revision.
+  - It issues a random 256-bit confirmation, valid for 10 minutes and held in launcher
+    memory only.
+  - The confirmation is bound to the website, revision, digest, public identity and
+    previous release.
+  - `confirm` commits exactly those values. A retry with the same op id replays; a
+    launcher restart invalidates outstanding confirmations.
+- **Network flags** (development and tests only):
+  - `--publishing-network openweb-publishing-test-<hex>` (synthetic test networks only);
+  - `--bootstrap-url http://127.0.0.1:<port>/` (loopback only; public URLs refused);
+  - `--publishing disabled` (disables the app, never uninstalls).
+- **Failure isolation.** Any publishing failure leaves publishing `unavailable` and the
+  editor fully working.

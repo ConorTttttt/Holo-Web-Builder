@@ -29,9 +29,12 @@ test.setTimeout(300_000);
 const OFFLINE = process.env["OPENWEB_EXPECT_OFFLINE"] === "1";
 const CAPTURE = process.env["OPENWEB_CAPTURE"] === "1";
 const SHOTS = path.join(ROOT, "docs/milestone-reports/m5-screenshots");
+/** Representative synthetic release records and verification fixtures (OPENWEB_CAPTURE=1). */
+const FIXTURES = path.join(ROOT, "ui/tests/fixtures/verification");
 const OUT = path.join(ROOT, ".dev/t", `m5-${Date.now().toString(36)}`);
 mkdirSync(OUT, { recursive: true });
 if (CAPTURE) mkdirSync(SHOTS, { recursive: true });
+if (CAPTURE) mkdirSync(FIXTURES, { recursive: true });
 
 const freePort = (): Promise<number> =>
   new Promise((resolve) => {
@@ -298,6 +301,10 @@ test("agent B retrieves the release over the network and verifies the separately
   for (const v of (evidence.match(/uhCkk[A-Za-z0-9_-]{48}/g) ?? [])) expect([rel.first, rel.site]).toContain(v);
   for (const privateText of ["Release Bakery", "Release one", "Unsaved draft", "site_id", "revision"]) expect(evidence).not.toContain(privateText);
   writeFileSync(path.join(OUT, "evidence-first.json"), evidence);
+  if (CAPTURE) {
+    writeFileSync(path.join(FIXTURES, "release-evidence.json"), evidence);
+    copyFileSync(rel.zip as string, path.join(FIXTURES, "release-website.zip"));
+  }
 });
 
 test("altered files, an unexpected publisher and a wrong website are refused", async () => {
@@ -313,6 +320,7 @@ test("altered files, an unexpected publisher and a wrong website are refused", a
   }
   const altered = path.join(OUT, "altered-website.zip");
   writeFileSync(altered, writeZip(entries));
+  if (CAPTURE) copyFileSync(altered, path.join(FIXTURES, "release-website-altered.zip"));
   expect(await verifyOnB(pageB, { release: rel.first as string, site: rel.site as string, publisher: rel.publisher as string, file: altered })).toBe("files-do-not-match");
   const d = pageB.getByRole("dialog", { name: "Verify website files" });
   await expect(d.getByTestId("verify-prop-files-match-manifest")).toHaveAttribute("data-status", "failed");

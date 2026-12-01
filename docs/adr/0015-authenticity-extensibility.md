@@ -1,7 +1,8 @@
 # ADR 0015: Future website authenticity ("OpenWeb Trust") builds on publishing records without speculative fields
 
-- **Status:** **PROPOSED, awaiting owner approval** (Milestone 5 architecture gate, together
-  with ADR 0014). Nothing is implemented. This ADR constrains what Milestone 5 may add.
+- **Status:** **ACCEPTED in principle** by the owner on 1 December 2026 (M5 implementation
+  authorisation §2). M5 implements only the publishing records and the verifier
+  (ADR 0017). No trust, reputation or identity entry type exists.
 - **Owner instruction:** M5 supplementary requirement §1–§10.
 - **Research:**
   - `docs/security/website-authenticity-threat-model.md`

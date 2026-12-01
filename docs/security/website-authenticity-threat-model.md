@@ -84,3 +84,19 @@ Legend:
 2. Who may issue domain or organisation attestations, and how verifiers choose them.
 3. Moderation, appeals and legal exposure for reports (T11).
 4. Browser integration: extension, gateway or native app; its own threat model.
+
+## 6. Milestone 5 results (implementation evidence)
+
+| Threat | Status after M5 | Evidence |
+|---|---|---|
+| T1 Website cloning | **Partial, as designed.** Cloned files verify as identical to the release. Only an explicit expected website or publisher distinguishes them | Verifier test "files copied onto an unauthorised website"; release-verification.md §6 |
+| T4 Copied badges | **Addressed.** No badge exists, and the verifier never reads page content | Verifier test (badge file → `UNEXPECTED_FILE`); Playwright: no "secure / phishing protected / verified business" text |
+| T5 Malicious publisher | Out of scope. A valid release from an unknown key is never presented as authorised (`files-match-release-unknown-publisher`) | Vitest + Playwright |
+| T6 Compromised host | **Detected** when files are checked: one altered byte fails | Sweettest, Vitest, Playwright (altered ZIP) |
+| T9 Replayed / outdated releases | **Partial.** Historical releases are reported as historical when a successor is visible. "Latest" is always qualified | Vitest + Playwright ("historical") |
+| T14 Partial visibility | **Reported, never hidden.** Incomplete or truncated history gives `not-established` | Vitest |
+| T18 Private data leaking | **Addressed.** Separate DNA, private binding with nonce, evidence scan | Sweettest two-agent tests; Playwright evidence scan |
+| T19 Unauthorised release / link | **Addressed** at the integrity layer | Sweettest (another agent's forged release and link refused) |
+| T20 Silent rewrite | **Addressed.** Updates and deletes are invalid. Branches and stale predecessors are refused (ordering rule) | Sweettest, ADR 0016 |
+| Conflicting histories | Integrity refuses them from honest conductors. Verifiers report `CONFLICT_OBSERVED` if one appears | ADR 0016, Vitest |
+| T7, T8, T10–T13, T15, T16 | **Unchanged: future capabilities** | ADR 0015 |

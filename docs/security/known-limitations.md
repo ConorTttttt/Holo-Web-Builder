@@ -26,3 +26,18 @@ Development preview. Not production-ready. Synthetic data only.
 | S22 | `op_id` reuse is detected only among the expected parent and later revisions | A buggy client reusing an old 128-bit id would mislabel its own history | Genuine retries always land in that window (Sweettest `lookup.rs`); ADR 0013 |
 | S12 | Launch link is visible in the launcher terminal | Shoulder-surfing or shared terminal logs during the 120 s window | Single use, expires; new links on demand |
 | S13 | Bundle still contains dormant GrapesJS code for telemetry, video/map embeds and the cdnjs icon URL | Would matter only if configuration changed | Disabled by config; unreachable through the validator; blocked by CSP; Playwright fails on external requests |
+
+## Milestone 5: publishing
+
+| # | Limitation | Impact | Mitigation |
+|---|---|---|---|
+| S23 | Linearity of release history is enforced at agent-activity authorities and in honest conductors' inline validation, not by record authorities | A modified conductor can publish a branch. It is invalid (warrant) where agent activity is validated, but `get` may still return it | Verifiers report `CONFLICT_OBSERVED` (ADR 0016, 0017) |
+| S24 | A newly joining validator catches up slowly on long release backlogs (≈0.5 s per release measured) | Its view of validation status lags. Retrieving releases is not affected | Converges in all runs, 0 invalid ops (ADR 0016) |
+| S25 | Visibility is partial and eventual | "Latest" is always "latest known to this verifier" | Always qualified in the UI and the verifier. Missing history gives `not-established` |
+| S26 | The manifest fingerprint is public | Anyone with candidate files can confirm what was released | By design. Documented in private-data.md. The release dialog explains it |
+| S27 | The same agent key signs private and public records | Linkable by anyone who sees both. Separate networks are not unlinkability | Documented (private-data.md). A key-separation design belongs to the identity decision |
+| S28 | Release records cannot be removed | Persist on peers after hosting ends | Stated in the review dialog and the docs |
+| S29 | The verifier cannot check offline Holochain signatures | Gateway or pasted evidence is never "valid signed" | Reported as `not-established`. Use an agent of the publishing network |
+| S30 | No domain, organisation or credential binding | Content integrity alone does not stop phishing (cloned files verify) | Explained in release-verification.md §6; future trust protocols (ADR 0015) |
+| S31 | Development publishing networks: local-only by default. Test networks only on a project-owned loopback bootstrap | No real publishing between real people yet | Public networks remain prohibited (conductor advisories) |
+| S32 | Uninstalling either app deletes its databases (holochain 0.7.1) | Data loss if done manually | The launcher never uninstalls; disable/enable only. Prominent warning in database-transition.md |
