@@ -17,6 +17,18 @@ This register supersedes the v0.1 decision questionnaire. Confirmed choices are 
 | D09 | Long-term ownership / governance | OPEN | No assumption of cooperative, foundation or commercial ownership. Decide before formal external contribution/governance or commercial commitments. |
 | D10 | Working name | PROVISIONAL | OpenWeb Studio is a placeholder; no trademark or domain clearance performed. |
 
+### A1. Owner decisions recorded in Milestone 4 (30 November – 1 December 2026)
+| Topic | Decision |
+|---|---|
+| Schema additions | `AssetSalt`, `restored_from` and `op_id` **approved** (documented in security/private-data.md) |
+| M3 branch | Approved for local integration: fast-forwarded into `main`, tag `m3-private-persistence`; nothing pushed |
+| Recovery copies | Downloads recovery copy **retained** until explicitly approved for deletion; previous conductor databases kept |
+| Test data cleanup | The 45 identified disposable test-conductor dirs (3,013 MB) **approved and removed**; 20 newer dirs (1,209 MB, created by the M4 pre-merge verification) await approval |
+| Conductor advisories | Pinned 0.7.1 allowed for isolated development and synthetic tests only; **no public network**; no 0.8 prereleases; no dependency changes to silence scanners (assessment: security/advisory-assessment.md) |
+| Encryption at rest | **Open**; no custom encryption in M4 |
+| Revision performance | Coordinator-only optimisation approved and preferred; **no new integrity entry type without further approval** |
+| Formats | `.openweb` extension and internal names are reversible engineering decisions |
+
 ## B. Reversible engineering defaults (review at plan gate)
 | ID | Decision | Default / rationale |
 |---|---|---|

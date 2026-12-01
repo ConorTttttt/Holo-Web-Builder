@@ -31,7 +31,10 @@ nix develop -c npm run smoke:m1           # real conductor + client smoke test
 nix develop -c npm run auth:regression    # app-token probes across conductor restarts
 nix develop -c npm run lint:zomes         # clippy with the build flags (never bare cargo clippy)
 nix develop -c npm run dev:launcher       # run the app (development only)
-nix develop -c bash scripts/verify-m3.sh  # full verification, logs in .dev/logs/verify-m3
+nix develop -c bash scripts/verify-m3.sh  # M3 verification, logs in .dev/logs/verify-m3
+nix develop -c bash scripts/verify-m4.sh  # full M4 verification (supersets M3), logs in .dev/logs/verify-m4
+nix develop -c bash scripts/m4-revision-bench.sh <label>   # revision benchmark (ignored Sweettest)
+nix develop -c node ui/tests/fixtures/archives/generate.ts # regenerate the M4 archive/export fixtures
 nix develop -c cargo fmt --all -- --check
 ```
 - Never use the global `holochain`/`hc` (0.7.0). Never `cargo build` the zomes directly:
@@ -86,6 +89,28 @@ nix develop -c cargo fmt --all -- --check
   them automatically; a DNA change gets a new directory (`docs/database-transition.md`).
 - The test-only coordinator `site_builder_testkit` must never be added to `dna.yaml`.
 
+## Portability invariants (M4)
+- Two formats, never confused: editable project `.openweb` (docs/formats/project-backup.md)
+  and website files `-website.zip` (docs/formats/static-website.md). Change a format only
+  with a version bump and updated spec, fixtures and tests.
+- Exports come from a SAVED revision only. Never save silently; never present an older
+  version as current. Exports write nothing to Holochain.
+- Exports never contain hashes, agent keys, salts, site/op ids, timestamps, tokens,
+  database files or paths (tests scan for them).
+- Imports: untrusted, in memory, all checks of formats/project-backup.md §5; persisted only
+  through `put_asset` + ONE atomic `create_site` with a new site id per attempt. Never
+  overwrite or merge into an existing website.
+- ZIP: only `shared/zip.ts` (strict reader: entries must tile the file; streaming-bounded
+  DEFLATE). Never extract archives to the filesystem.
+- Hostile fixtures must each change exactly one thing, so they test their intended layer.
+- The preview frame stays `sandbox=""` + `srcdoc` of the generated website. Never add
+  `allow-scripts` or `allow-same-origin`.
+- Coordinator reads (ADR 0013): one actions-only snapshot per call + targeted LOCAL `get`s
+  of the caller's own actions. Never `query` with `include_entries(true)` (in 0.7.1 it
+  loads every entry on the chain, images included). Website membership of a revision
+  always comes from entry content, never from action metadata.
+- The `io-stats` coordinator feature is benchmark-only: never in `dna.yaml` or the hApp.
+
 ## Network and privacy
 - Dev/test networks: project-owned loopback bootstrap/relay plus a random network seed.
   Never use public bootstrap or relay URLs (`hc sandbox generate` writes them; do not use it).
@@ -95,8 +120,10 @@ nix develop -c cargo fmt --all -- --check
 - Never commit `.dev/`, keys, tokens, conductor data, `target/`, bundles or `node_modules`.
 
 ## Known limitations
-- kitsune2 0.5.4's iroh endpoint binds UDP on all interfaces (no option). Use the namespace
-  for strict isolation.
+- The conductor binary's iroh endpoint (kitsune2 0.5.1 / iroh 1.1.0) binds UDP on all
+  interfaces (no option). Use the namespace for strict isolation. Its QUIC library
+  `noq-proto` 1.2.0 has likely remote DoS flaws (docs/security/advisory-assessment.md):
+  never expose the conductor to untrusted networks.
 - Clippy must stay at 0 warnings (the scaffold placeholders were removed in M3).
 - One launcher session at a time; a page reload ends it (reconnect in place keeps edits).
 - Launcher children survive a SIGKILL of the launcher; the next start cleans up.

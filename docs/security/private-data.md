@@ -1,4 +1,4 @@
-# Private data boundaries (Milestone 3)
+# Private data boundaries (Milestones 3–4)
 
 **Private entries hide content, not activity.** This page states what is protected,
 what is not, and how it was tested.
@@ -54,6 +54,95 @@ conductors:
 
 The UI path adds a layer: the browser reaches only the launcher, which can call only
 the nine functions above for the owner's own cell.
+
+## Approved schema fields: AssetSalt, `restored_from`, `op_id` (owner, Milestone 4)
+
+The owner approved these three additions on 30 November 2026. What they are and what they
+do and do not protect:
+
+### `AssetSalt`
+- **Entropy and randomness.**
+  - 32 bytes (256 bits) from the conductor's `random_bytes` host function, which uses the
+    operating system CSPRNG.
+  - It is generated inside the same atomic zome call as the owner's first image, so it
+    exists only if an image exists.
+- **Scope and lifetime.**
+  - One salt per **agent** (per source chain), shared by all that agent's websites.
+  - It never changes: there is no rotation, because changing it would break
+    deduplication of already-stored images.
+- **Persistence.**
+  - A private, immutable entry on the owner's source chain, created once.
+  - It is never deleted (entries are immutable) and is lost only with the data directory.
+  - Like all conductor data it is **not encrypted at rest** (see "Not claimed").
+- **Deduplication.**
+  - Every `AssetBlob` includes the salt, so the same image bytes from the same owner
+    always produce the same entry, and `put_asset` finds it from action metadata alone
+    (the salted entry hash).
+  - Duplicates write nothing.
+  - Two different owners storing the same image produce different entries: there is no
+    deduplication across agents, by design.
+- **Resistance to known-content confirmation.**
+  - Every action publishes its entry hash.
+  - Without the salt, anyone holding a picture could compute the entry hash and check
+    whether a given agent stored it.
+  - With 256 unknown random bits in the hashed content, that check is infeasible. The
+    integrity zome checks only that `sha256` matches the bytes; the salt is opaque to
+    validators.
+- **Remaining public metadata.** Peers still see that an image was stored: author,
+  timestamp, chain position, entry type `AssetBlob`, and an entry hash that is
+  meaningless without the salt. Image sizes are not in actions, but timing is visible.
+- **Interaction with portable import.**
+  - Backups never contain the salt. The format has no field for it, and tests assert that
+    exports contain no "salt".
+  - An import stores the images under the **importing** agent's own salt, so the same
+    picture has different public entry hashes on the two chains (Sweettest
+    `another_installation_imports…` asserts this).
+  - An imported website therefore cannot be linked to its original through image entry
+    hashes.
+- **Limitations.**
+  - **It does not hide activity, counts or timing.**
+  - **It does not protect against anyone who can read the owner's conductor database:**
+    the salt is stored there unencrypted.
+  - **It does not help against a peer who already holds the owner's private entries.**
+
+### `restored_from` (on `DraftRevision`)
+- **Purpose.** Restoring an earlier version creates a **new** revision. Its `parent` is
+  the current latest; `restored_from` points to the restored revision. History is never
+  rewritten, and the UI can say "restored from …".
+- **Validation.** It runs on the author only: it must be an earlier `DraftRevision` by
+  the same author, **of the same website**.
+- **Privacy.** It is inside the private entry; peers cannot see it.
+- **Limitations.**
+  - It is an action hash, so it is meaningless in another DNA or for another agent.
+  - It is **not exported** in backups (one revision, no history).
+
+### `op_id` (on `DraftRevision`)
+- **Purpose.** An idempotency key (128 random bits, 22 base64url characters) chosen by
+  the browser for each save attempt. A retried save after a lost response is recognised
+  as `replayed` instead of creating a duplicate (ADR 0011).
+- **Privacy.** It is private content, and random, so it also randomises the revision's
+  entry hash (no known-content confirmation).
+- **Scope** (M4, ADR 0013).
+  - A replay is recognised among the revisions committed after the save's expected
+    parent, plus that parent. A genuine retry always lands there, because it re-sends
+    the same parent.
+  - Reusing an `op_id` from an older, non-adjacent save is no longer detected. It would
+    need a buggy client reusing a 128-bit random value, and would only mislabel that
+    client's own history.
+- **Limitations.**
+  - Not exported.
+  - Not validated for uniqueness by integrity, since that would require reading the
+    whole chain on every commit.
+
+## Exports (Milestone 4)
+- **Editable backups contain only:** the website name, the project JSON and the image
+  bytes, plus their sizes and SHA-256 values. They contain no keys, signatures, hashes,
+  ids, salts, timestamps, tokens or database files.
+- **Website files contain only:** the page, its styles and images.
+- **Tests:** both are scanned in tests for agent keys, hashes, salts, tokens, paths and
+  dates (Vitest and Playwright).
+- **Exporting writes nothing** to the source chain and **creates no DHT records**: it
+  only reads.
 
 ## Not claimed
 - **Encryption at rest.** None. Conductor databases under `.dev/` are plain SQLite plus

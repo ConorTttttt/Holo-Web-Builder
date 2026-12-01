@@ -164,9 +164,19 @@ test.describe("visual editor", () => {
     await page.getByTestId("device-tablet").click();
     await expect(page.getByTestId("device-tablet")).toHaveAttribute("aria-pressed", "true");
     await expect.poll(async () => Math.round((await frame.boundingBox())?.width ?? 0)).toBe(768);
-    await expect(page.getByTestId("preview-note")).toContainText("responsive layouts have not been tested");
+    // M4: the note changed (responsive layouts now exist and are tested; see portability.spec.ts).
+    await expect(page.getByTestId("preview-note")).toContainText("Use Preview to see the generated website");
     await page.getByTestId("device-mobile").click();
     await expect.poll(async () => Math.round((await frame.boundingBox())?.width ?? 0)).toBe(375);
+    // The canvas uses the same responsive base styles as the export: columns stack at 375 px.
+    const stacked = await canvas(page)
+      .locator('[data-ow="columns"]')
+      .first()
+      .evaluate((el) => {
+        const [a, b] = [...el.children].map((c) => c.getBoundingClientRect());
+        return (b?.top ?? 0) >= (a?.bottom ?? 0) - 1;
+      });
+    expect(stacked).toBe(true);
     await page.getByTestId("device-desktop").click();
     await expect.poll(async () => Math.round((await frame.boundingBox())?.width ?? 0)).toBeGreaterThan(800);
     await expect(page.getByTestId("preview-note")).toHaveCount(0);
