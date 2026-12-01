@@ -1,4 +1,4 @@
-# Database transition (Milestone 3)
+# Database transition (Milestones 3–4)
 
 The M3 integrity zome changes the DNA hash:
 `uhC0kY3ZpukXrCdIlgRHAq_IY71zpXWU43sM4r5L-Qc-ohnh7Zg1j` →
@@ -53,3 +53,19 @@ own data lives in the new per-DNA directory.
 Real users do not exist yet, so M3 needs no data migration. For the future, see
 [schema.md §6](schema.md): read the old cell, re-create the data in the new DNA, and key
 on `site_id` and digests, not on action hashes.
+
+## Milestone 4: no DNA change
+- **M4 changed only the coordinator** (targeted reads, ADR 0013) and the UI. The DNA
+  hash is still `uhC0k1Png_QbXJTmEb7yUKg880W25DodEAtpbkgbI6Rr8J7-DB67I` (checked at the
+  start and end of `verify-m4.sh`).
+- **Existing data directories keep working with no transition**, because coordinator
+  code is not part of the DNA.
+- **The DNA-changing alternative was not built.** A private per-revision index entry
+  would need its own transition. The owner preferred the coordinator-only route, and its
+  measurements are in ADR 0013.
+- **The portable backup is the content-transition vehicle for a future DNA change.** It
+  was verified in M4: export → import into another installation with another agent,
+  with content and images intact and surviving a restart.
+  - It moves the **latest saved revision only**. Signed history, website identities
+    (action hashes) and authorship stay with the old cell.
+  - It is therefore **not** a full migration and must not be described as one.

@@ -3,18 +3,28 @@
 A local-first, no-code static website builder built on Holochain. **Private, unreleased,
 not production-ready.** No project licence has been selected yet (see `DECISIONS.md`, D07).
 
-**Current state: Milestone 3, private persistence.** There is a React application
-(welcome, dashboard, settings) with a three-panel visual editor built on GrapesJS core,
-plus a **development-only** launcher that connects the UI to a real local Holochain
-conductor.
+**Current state: Milestone 4, portable projects and static website export.** There is a
+React application (welcome, dashboard, settings) with a three-panel visual editor built on
+GrapesJS core, plus a **development-only** launcher that connects the UI to a real local
+Holochain conductor.
 
 Websites are **saved privately on your own Holochain source chain**: they are private
 entries, readable only by your conductor. The app supports:
 - explicit Save (Ctrl+S) with conflict detection;
 - your own images (PNG, JPEG, WebP or GIF, up to 1 MiB, deduplicated);
-- revision history and restore, which never deletes anything.
+- revision history and restore, which never deletes anything;
+- **Export → Editable project** (`.openweb`): a backup you can **Import** into OpenWeb
+  Studio on this or another computer, under another Holochain agent, and keep editing.
+  It carries the website, not your identity or earlier versions
+  ([format](docs/formats/project-backup.md));
+- **Export → Website files** (`.zip`): plain HTML, CSS and images that work in any
+  browser or on any static host, with a deterministic content fingerprint
+  ([format](docs/formats/static-website.md));
+- **Preview** of the generated website at desktop, tablet and mobile widths, isolated from
+  the app.
 
-It works without internet access. Export and publishing come later (Milestones 4–5).
+Everything works without internet access. Publishing comes later (Milestone 5); exporting
+does not publish or host anything.
 Verified results: [`docs/milestone-reports/`](docs/milestone-reports/).
 
 Specification: [`START_HERE.md`](START_HERE.md), [`DESIGN_BRIEF.md`](DESIGN_BRIEF.md),
@@ -80,7 +90,7 @@ nix develop -c npm run build:happ        # zomes → WASM (reproducible, ADR 000
 nix develop -c npm test                  # build:happ + Sweettest (real in-process conductors)
 nix develop -c npm run typecheck         # strict TypeScript: scripts/, shared/, ui/
 nix develop -c npm run test:unit         # Vitest: errors, validation, round trip, launcher guards
-nix develop -c npm run test:e2e          # Playwright: editor, security, launcher, persistence (real conductor)
+nix develop -c npm run test:e2e          # Playwright: editor, security, launcher, persistence, portability (real conductors)
 nix develop -c npm run test:contract     # repository contract against the real adapters + conductor
 nix develop -c node scripts/m3-perf.ts   # save/reopen/asset/restart timings and storage growth
 nix develop -c bash scripts/check-dna-reproducible.sh   # clean rebuild elsewhere → same DNA hash
@@ -89,7 +99,10 @@ nix develop -c npm run auth:regression   # token-reuse/expiry/origin probes acro
 nix develop -c npm run lint:zomes        # clippy with the reproducible-build flags
 nix develop -c cargo fmt --all -- --check
 
-nix develop -c bash scripts/verify-m3.sh # everything above (+ network-isolated runs), logged
+nix develop -c bash scripts/m4-revision-bench.sh <label>  # revision-history benchmark (1..1000 revisions)
+nix develop -c node ui/tests/fixtures/archives/generate.ts # regenerate hostile archives + sample exports
+
+nix develop -c bash scripts/verify-m4.sh # everything above (+ network-isolated runs), logged
 nix develop -c npm run dev:clean-runs    # delete disposable test-conductor data (keeps reports)
 ```
 
@@ -100,9 +113,9 @@ nix develop -c unshare --user --map-root-user --net bash -c 'ip link set lo up &
 # Chrome refuses to run as namespace root with its sandbox on, so drop back to your uid:
 nix develop -c unshare --user --map-root-user --net bash -c \
   "ip link set lo up && unshare --user --map-user=$(id -u) --map-group=$(id -g) bash -c 'cd ui && npx playwright test --project=launcher'"
-# Offline editing evidence (the first test proves external TCP and DNS fail):
+# Offline editing and export/import evidence (the first test proves external TCP and DNS fail):
 nix develop -c unshare --user --map-root-user --net bash -c \
-  "ip link set lo up && unshare --user --map-user=$(id -u) --map-group=$(id -g) bash -c 'cd ui && OPENWEB_EXPECT_OFFLINE=1 npx playwright test --project=persistence'"
+  "ip link set lo up && unshare --user --map-user=$(id -u) --map-group=$(id -g) bash -c 'cd ui && OPENWEB_EXPECT_OFFLINE=1 npx playwright test --project=persistence --project=portability'"
 ```
 
 Always build zomes with `npm run build:zomes`/`build:happ`, never a bare `cargo build`
@@ -113,22 +126,27 @@ Always build zomes with `npm run build:zomes`/`build:happ`, never a bare `cargo 
 ```
 dnas/site_builder/            DNA + integrity/coordinator zomes (+ Sweettest, test-only testkit coordinator)
 workdir/                      happ.yaml, web-happ.yaml (bundles are build outputs)
-shared/                       app-errors, launcher-api, csp, image-sniff (used by UI, launcher, scripts)
+shared/                       app-errors, launcher-api, csp, image-sniff, zip (used by UI, launcher, scripts)
 scripts/launcher/             development launcher (dev only): guards, sessions, runtime, persistence endpoints
 scripts/lib/                  dev-runtime, app-auth-probe, secret-encodings
 scripts/*.ts|sh               build-zomes, m1-smoke, auth-regression, m3-perf, clean-test-runs,
-                              check-dna-reproducible, verify-m2, verify-m3
-ui/src/                       React app: screens, editor, project (schema + validation),
+                              check-dna-reproducible, verify-m2/m3/m4, m4-revision-bench
+ui/src/                       React app: screens, editor (incl. export + preview dialogs), project (schema,
+                              validation, shared site styles), portable (backup format, workflows),
+                              export (static website generator),
                               domain (repositories + Holochain adapters), editor save controller,
                               launcher client, ui primitives, styles
 ui/tests/                     e2e (Playwright), contract (real adapters), fixtures (projects incl. 30
-                              malicious; images incl. hostile), screenshot scripts
+                              malicious; images incl. hostile; archives: 75 hostile + sample backup;
+                              exports: sample static website), screenshot scripts
 docs/                         architecture, frontend, editor integration, design system, schema,
-                              security/, adr/, dependency inventory, reports, plan, upstream-drafts
+                              formats/ (backup + static website specs), security/, adr/, dependency
+                              inventory, reports, plan, upstream-drafts
 ```
 
 ## What is deliberately not implemented yet
 
-Backup and static export (M4), publishing releases (M5), independent hosting (M6),
-desktop packaging, multiple pages, collaboration, deleting websites. The UI shows these as
+Publishing releases (M5), independent hosting (M6), full revision-history export,
+identity recovery, desktop packaging, multiple pages, collaboration, deleting websites,
+encryption at rest. The UI shows these as
 unavailable (or omits them) and says when they arrive.

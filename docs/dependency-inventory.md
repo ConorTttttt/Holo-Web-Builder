@@ -1,6 +1,6 @@
 # Dependency inventory
 
-_Last updated: Milestone 3, 30 November 2026._ Full generated lists:
+_Last updated: Milestone 4, 1 December 2026._ Full generated lists:
 [`dependencies/rust-crates.tsv`](dependencies/rust-crates.tsv) (837 crates; the M3 changes added only dependency **edges**, no new crate versions) and
 [`dependencies/npm-packages.tsv`](dependencies/npm-packages.tsv) (127 entries from `package-lock.json`, with scope).
 
@@ -56,7 +56,16 @@ nothing.
 | **WASM graph (shipped in the DNA)** | **0** | unmaintained: `paste` 1.0.15, `pin-utils` 0.1.1, `proc-macro-error` 1.0.4 (all compile-time/utility crates) |
 | test/build-only (Sweettest links the conductor crate) | 11: `libsqlite3-sys` 0.35.0 (SQLite CVE), `quinn-proto` 0.11.14 (5: remote panic/DoS), `ruzstd` 0.8.3 (decompression bomb), `zip` 8.6.0 (4: extraction) | 5: `ansi_term`, `proc-macro-error2`, `rustls-pemfile` (unmaintained); `lru` 0.17.0, `memmap2` 0.6.2 (unsound) |
 
-**Exposure note.** The project's lockfile pins these only for tests. However, the Holonix
+**Milestone 4 investigation.** All 11 advisories and the conductor binary's actual
+dependency versions are in [`security/advisory-assessment.md`](security/advisory-assessment.md).
+- **The binary's crate set** was verified independently of our lockfile, from its Nix
+  derivation's source `Cargo.lock` and from paths embedded in the binary.
+- **quinn-proto, zip and ruzstd** are not linked into the conductor we run.
+- **The binary's QUIC stack** is `noq-proto` 1.2.0, which shares three of the quinn
+  flaws (fixed in `noq-proto` 1.4/1.5).
+- **SQLite** in the binary is SQLCipher based on SQLite 3.46.1.
+
+**Exposure note (M3, superseded in part by the above).** The project's lockfile pins these only for tests. However, the Holonix
 `holochain` 0.7.1 **binary** that the launcher runs is built from upstream's own
 lockfile, and very likely contains the same `quinn-proto` and `libsqlite3-sys` versions.
 In development, the conductor talks only to project-owned loopback peers, and the
@@ -113,8 +122,10 @@ plus the unlicensed workspace link `openweb_studio-ui` (the project itself; D07 
 
 `npm audit`: **0 vulnerabilities** (30 Nov 2026; see the M2 report for the exact run).
 
-Approved but **not installed** in M2: eslint and typescript-eslint (strict `tsc` is the
-gate for now), fflate (needed for archives in M4).
+Approved but **not installed**: eslint and typescript-eslint (strict `tsc` is the gate
+for now), and fflate. M4 implemented its own small strict ZIP reader and writer instead
+(`shared/zip.ts`, ADR 0012): deterministic output, strict refusal rules, platform
+`DecompressionStream`, no new dependency.
 
 Not installed by Playwright: no browser download (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`
 at install; tests use `/opt/google/chrome`, ADR 0009).
@@ -130,6 +141,17 @@ project), no CDN resources. The favicon is a local SVG written for this project.
 ### 3.4 Milestone 3 npm changes
 
 None. No npm package was added, removed or upgraded. `npm audit`: see the M3 report.
+
+### 3.5 Milestone 4 changes
+- **npm: none.** No package was added, removed or upgraded. ZIP and DEFLATE use our own
+  `shared/zip.ts` and the platform `DecompressionStream`; SHA-256 uses WebCrypto.
+- **Rust: no new crate or version.**
+  - One new dependency **edge**: `serde_json` (already pinned `=1.0.154` in the workspace
+    and used by the integrity zome) as a dev-dependency of the coordinator, for the
+    benchmark.
+  - The coordinator gained a cargo feature `io-stats`. It is benchmark-only and never
+    part of the hApp.
+- **The DNA hash is unchanged.**
 
 ## 4. Regenerating
 

@@ -1,10 +1,11 @@
 # Architecture
 
-_Status: Milestone 3 (private persistence in Holochain). Components marked **planned** do
-not exist yet._ Governing documents: [`plan/m0-technical-discovery-plan.md`](plan/m0-technical-discovery-plan.md),
+_Status: Milestone 4 (portable projects and static website export). Components marked
+**planned** do not exist yet._ Governing documents: [`plan/m0-technical-discovery-plan.md`](plan/m0-technical-discovery-plan.md),
 amended by [`plan/2026-11-30-implementation-authorisation.md`](plan/2026-11-30-implementation-authorisation.md),
 [`plan/2026-11-30-milestone-2-authorisation.md`](plan/2026-11-30-milestone-2-authorisation.md)
-and [`plan/2026-11-30-milestone-3-authorisation.md`](plan/2026-11-30-milestone-3-authorisation.md).
+[`plan/2026-11-30-milestone-3-authorisation.md`](plan/2026-11-30-milestone-3-authorisation.md)
+and [`plan/2026-11-30-milestone-4-authorisation.md`](plan/2026-11-30-milestone-4-authorisation.md).
 
 Related: [frontend architecture](frontend-architecture.md) · [editor integration](editor-integration.md) ·
 [design system](design-system.md) · [launcher security](security/dev-launcher.md) ·
@@ -19,10 +20,12 @@ Related: [frontend architecture](frontend-architecture.md) · [editor integratio
 | Visual editing | React + GrapesJS core 0.23.9 (`ui/src/editor`) | **implemented (M2)** |
 | Application state | `App`, connection state machine, never-saved workspaces (in memory), `SaveController` (save state machine) | **implemented (M2, M3)** |
 | Project data contract | schema v1 + validation boundary (`ui/src/project`) | **implemented (M2)** |
-| Typed interfaces | `ProjectRepository`, `AssetRepository`, `WebsiteExporter`, `ReleaseRepository` (`ui/src/domain`) | **defined (M2)**; Holochain adapters for projects and assets **implemented (M3)**; exporter/releases still "not available" |
+| Typed interfaces | `ProjectRepository`, `AssetRepository`, `WebsiteExporter`, `ReleaseRepository` (`ui/src/domain`) | **defined (M2)**; Holochain adapters **(M3)**; exporter **(M4)**; releases still "not available" (M5) |
 | Holochain persistence | DNA `site_builder`: private `SiteDraft`, `DraftRevision`, `AssetSalt` (integrity) + own-chain functions (coordinator) | **implemented (M3)** |
 | Media storage | `AssetRepository` → private `AssetBlob` entries, deduplicated per owner (replaceable backend) | **implemented (M3)** |
-| Website generation | `WebsiteExporter` (deterministic files + manifest) | planned (M4) |
+| Website generation | `WebsiteExporter` → `export/static-site.ts` (deterministic files + canonical manifest + SHA-256 digest) | **implemented (M4)** |
+| Portable projects | `portable/backup.ts` (`.openweb` build/strict import) + `shared/zip.ts` (deterministic writer, strict reader) + `portable/workflows.ts` | **implemented (M4)** |
+| Website preview | `editor/PreviewDialog.tsx`: generated website in a `sandbox=""` srcdoc frame | **implemented (M4)** |
 | Publishing | public `PublishedSite` / `Release` records | planned (M5) |
 | Public delivery | independent Caddy process | planned (M6) |
 | Dev launcher | `scripts/launcher/` (development only) | **implemented (M2)** |
@@ -91,7 +94,19 @@ action authorship.
 commit atomic. Operation ids make saves idempotent. Ambiguous outcomes are reconciled
 before retrying. Stale saves never overwrite.
 
-**F. Exported website ↔ public** (M4–M6): planned.
+**F. Untrusted archives ↔ the application** (M4, [import-security](security/import-security.md)):
+- 14 layers, from the file size to the CSP.
+- The strict ZIP reader (entries must tile the file; streaming-bounded DEFLATE) runs
+  before the manifest, checksum, project-validator and image-sniffer checks.
+- Everything stays in memory; nothing is extracted.
+- Imports persist only through the existing typed endpoints.
+
+**G. Website preview ↔ the application** (M4): the preview is a `sandbox=""` `srcdoc`
+frame (opaque origin, no scripts) under the app's CSP. It has no access to the parent,
+storage or session (tested).
+
+**H. Exported website ↔ the public** (M5–M6): exported files contain no scripts and load
+nothing automatically from other origins. Publishing and hosting are planned.
 
 ## 4. Privacy notes (current facts)
 
@@ -147,3 +162,27 @@ before retrying. Stale saves never overwrite.
 - **Storage growth.** Storage is append-only. Every save stores a full copy of the
   project JSON. Images are stored once each. Measured growth and costs are in the M3
   report.
+
+## 7. Portability architecture (Milestone 4)
+
+```
+ Export (editor)                                   Import (dashboard)
+  saved revision ──repo.loadRevision──┐              .openweb file (untrusted, ≤ 33 MiB)
+  its images ─────assetRepo.get───────┤                 │ readZipDirectory (structure, no decompression)
+                                      ▼                 │ name allowlist · manifest · sizes
+            validate again · sniff · hash               │ extractZipEntry (streaming-bounded) · CRC · SHA-256
+        ┌──────────────┴──────────────┐                 │ validateProject (ADR 0008) · sniffImage · decode
+  buildBackup (.openweb)     generateStaticSite         ▼
+  writeZip (deterministic)   (index.html, styles.css,   put_asset × n  (idempotent, own salt)
+  self-check readBackup       assets/, manifest, digest) create_site {new siteId, first revision}  ← one atomic commit
+        └──────── browser download ───┘                 open the new website
+  (nothing written to Holochain)                       (Holochain: own records only; launcher re-validates)
+
+ Preview: generateStaticSite(current edits) → previewDocument → <iframe sandbox="" srcdoc>
+```
+
+- **Full formats:** [`formats/`](formats/). **Decisions:**
+  [ADR 0012](adr/0012-portable-project-and-static-export-formats.md).
+- **Revision lookup performance:** [ADR 0013](adr/0013-revision-lookup-performance.md).
+- **The exported website runs with no Holochain, launcher, editor or network.** This was
+  tested with both conductors stopped, behind a throwaway loopback static server.

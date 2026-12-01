@@ -1,6 +1,6 @@
 # Data schema
 
-_Status: Milestone 3._ The DNA now defines four **private** entry types. Design and
+_Status: Milestone 4 (no DNA change since Milestone 3)._ The DNA defines four **private** entry types. Design and
 rationale: [ADR 0010](adr/0010-private-persistence-schema.md). Save semantics and the
 launcher boundary: [ADR 0011](adr/0011-save-concurrency-and-persistence-boundary.md).
 What peers can and cannot see: [security/private-data.md](security/private-data.md).
@@ -14,7 +14,7 @@ no properties.
 | | DNA hash (bundle, before the network seed) |
 |---|---|
 | Milestones 1–2 | `uhC0kY3ZpukXrCdIlgRHAq_IY71zpXWU43sM4r5L-Qc-ohnh7Zg1j` |
-| **Milestone 3** | **`uhC0k1Png_QbXJTmEb7yUKg880W25DodEAtpbkgbI6Rr8J7-DB67I`** |
+| **Milestone 3 and 4** | **`uhC0k1Png_QbXJTmEb7yUKg880W25DodEAtpbkgbI6Rr8J7-DB67I`** (M4 changed only the coordinator: verified unchanged by `verify-m4.sh` steps 02 and 23) |
 
 The hash is path-independent (ADR 0005). `scripts/check-dna-reproducible.sh` rebuilds a
 `git archive` of HEAD at another path, with a separate target directory, and compares.
@@ -61,7 +61,15 @@ Entries over 4 MB are refused by Holochain's system validation everywhere.
 
 ## 3. Coordinator zome `site_builder` (functions callable by the launcher)
 
-Every read is a `query` of the **caller's own** source chain. Nothing is fetched from the
+**Lookup strategy (Milestone 4, ADR 0013).** Each call takes ONE actions-only snapshot of
+the caller's own chain (`query` without entries) and fetches only the records it needs
+with a targeted local `get` (`GetOptions::local()`, no network) of actions found in that
+snapshot. It never queries with `include_entries(true)`: in holochain_state 0.7.1 that
+loads every entry on the chain, images included. Which website a revision belongs to is
+always read from its content. Saves evaluate replay, staleness and "unchanged" over the
+window "expected parent + every revision after it".
+
+Every read is of the **caller's own** source chain. Nothing is fetched from the
 network, so another agent's hashes always resolve to `NOT_FOUND`. Every write uses the
 default `Strict` chain-top ordering: a concurrent write makes the call fail with
 `HeadMoved`, and nothing is written.
@@ -83,7 +91,8 @@ default `Strict` chain-top ordering: a concurrent write makes the call fail with
 `RevisionMeta = {revision, site, parent?, restored_from?, name, saved_at, chain_seq, project_bytes, asset_count}`.
 
 **Save algorithm** (`save_revision` and `restore_revision`):
-1. replay (same `op_id`, same content → `replayed`; different content → `INVALID`);
+1. replay (same `op_id`, same content → `replayed`; different content → `INVALID`), among
+   the expected parent and the revisions after it (where a genuine retry always lands);
 2. stale (`expected_parent` ≠ latest → `STALE`);
 3. unchanged (same name, JSON and assets as the latest → `unchanged`);
 4. asset bindings checked;
@@ -126,6 +135,16 @@ same-origin `blob:` URLs built from verified bytes.
 
 The canonical stored form is `JSON.stringify` of the validator's rebuilt object (fixed
 key order). That gives a stable content comparison for unchanged-save detection.
+
+## 4a. Portable formats (Milestone 4)
+
+- **Editable project backup** `openweb-studio-project` v1 (`.openweb`):
+  [formats/project-backup.md](formats/project-backup.md).
+- **Static website** `openweb-static-site` v1 with its canonical manifest and SHA-256
+  content digest: [formats/static-website.md](formats/static-website.md).
+- Both are independent of Holochain records. Import uses the existing `put_asset` and
+  `create_site` functions: there is no new zome function or launcher endpoint, and the
+  grant is unchanged.
 
 ## 5. Development launcher API (development only)
 

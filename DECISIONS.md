@@ -23,7 +23,7 @@ This register supersedes the v0.1 decision questionnaire. Confirmed choices are 
 | Schema additions | `AssetSalt`, `restored_from` and `op_id` **approved** (documented in security/private-data.md) |
 | M3 branch | Approved for local integration: fast-forwarded into `main`, tag `m3-private-persistence`; nothing pushed |
 | Recovery copies | Downloads recovery copy **retained** until explicitly approved for deletion; previous conductor databases kept |
-| Test data cleanup | The 45 identified disposable test-conductor dirs (3,013 MB) **approved and removed**; 20 newer dirs (1,209 MB, created by the M4 pre-merge verification) await approval |
+| Test data cleanup | The 45 identified disposable test-conductor dirs (3,013 MB) **approved and removed** (logs and configs preserved); awaiting approval: 20 dirs (1,209 MB) from the M4 pre-merge verification and 32 (2,072 MB) from later M4 test runs |
 | Conductor advisories | Pinned 0.7.1 allowed for isolated development and synthetic tests only; **no public network**; no 0.8 prereleases; no dependency changes to silence scanners (assessment: security/advisory-assessment.md) |
 | Encryption at rest | **Open**; no custom encryption in M4 |
 | Revision performance | Coordinator-only optimisation approved and preferred; **no new integrity entry type without further approval** |

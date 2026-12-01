@@ -1,4 +1,4 @@
-# Known security limitations (Milestone 3)
+# Known security limitations (Milestone 4)
 
 Development preview. Not production-ready. Synthetic data only.
 
@@ -18,7 +18,11 @@ Development preview. Not production-ready. Synthetic data only.
 | S14 | Content rules for private entries run only on the author's node (by Holochain's design) | A user who replaces their own coordinator/conductor can store malformed data in their own chain | Only affects their own private data; every load is re-validated (launcher + browser) before GrapesJS |
 | S15 | No encryption at rest, no secure deletion | Anyone with the user's account can read `.dev/dna-*/c`; saved revisions and images are never erased | Documented; owner decision for production (identity/recovery, packaging) |
 | S16 | One launcher session at a time | A second window takes over the session; the first must reconnect with a new link | Reconnect-in-place keeps edits (tested); concurrent writes are still detected as stale (tested) |
-| S17 | Listing/loading reads every revision entry of the owner's chain (no index) | Save/list latency grows with history size | Measured in the M3 report; an index entry is the documented remedy |
-| S18 | Conductor binary dependencies with advisories (quinn-proto, libsqlite3-sys; upstream lockfile) | Remote-peer DoS / SQLite CVE in the conductor | Dev uses project-owned loopback peers only; upgrade with upstream before real networks ([inventory §2.1](../dependency-inventory.md)) |
+| S17 | ~~Every chain read loaded every entry on the chain~~ (M4: targeted reads, ADR 0013). Listing websites and history still reads each revision of the website(s) concerned (no index) | List/history latency grows with the number and size of revisions; no image bytes are read any more | Measured in M4; a private index entry (DNA change) remains the documented remedy, deferred |
+| S18 | Conductor binary: `noq-proto` 1.2.0 (iroh QUIC) shares three remote memory-exhaustion flaws with patched quinn advisories; bundled SQLite 3.46.1 (SQLCipher) is in CVE-2026-119375's range. The reported quinn-proto/zip/ruzstd advisories are not in the binary | Remote DoS by any host that completes a QUIC handshake (UDP binds all interfaces, S3); local-only SQLite issue | Isolated synthetic development only, namespace preferred, no public network; upgrade path in [advisory-assessment.md](advisory-assessment.md) |
+| S19 | Import parses untrusted archives in the browser's memory | Up to ~33 MiB file + 32 MiB contents per import | Strict, bounded reader; refusals before anything is saved ([import-security.md](import-security.md)) |
+| S20 | Abandoned imports leave unreferenced private image entries | Storage growth bounded by the distinct images attempted; cannot be deleted (immutable) | Reused on retry/re-upload; documented in formats/project-backup.md §6 |
+| S21 | Exported HTML sets no Content Security Policy | Hosts must add their own headers; content itself never loads other origins | No scripts or remote resources in exports (tested); hosting headers are M6 |
+| S22 | `op_id` reuse is detected only among the expected parent and later revisions | A buggy client reusing an old 128-bit id would mislabel its own history | Genuine retries always land in that window (Sweettest `lookup.rs`); ADR 0013 |
 | S12 | Launch link is visible in the launcher terminal | Shoulder-surfing or shared terminal logs during the 120 s window | Single use, expires; new links on demand |
 | S13 | Bundle still contains dormant GrapesJS code for telemetry, video/map embeds and the cdnjs icon URL | Would matter only if configuration changed | Disabled by config; unreachable through the validator; blocked by CSP; Playwright fails on external requests |
