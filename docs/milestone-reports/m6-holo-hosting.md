@@ -489,6 +489,12 @@ exiting 0 resolves no advisory.
   - **Not touched:** the system Caddy service, other conductors, system configuration,
     `sudo`, global GC.
   - **Kept:** the Downloads copy.
+  - **Retained Docker images** (needed to rerun the lab; ≈ 3.5 GB in Docker's storage;
+    removal is your decision):
+    - `ghcr.io/holo-host/edgenode@sha256:bd6336f1…` (1.36 GB);
+    - `openweb-lab/edgenode:main-ed76b36-hc0.7.0` and `:pr152-7d5ce5b-hc0.7.1` (970 MB
+      each);
+    - `openweb-static-host:m6` (189 MB as stored).
   - **No processes left** (verify step 33).
 
 ## 22. Dependency changes
