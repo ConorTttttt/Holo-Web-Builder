@@ -1,13 +1,14 @@
 //! Websites (SiteDraft) and their immutable revision history (DraftRevision).
-//! Save semantics: ADR 0010 ("Save algorithm"). Every function reads only the
+//! Save semantics: ADR 0010 ("Save algorithm"); lookup strategy: ADR 0013.
+//! Every function reads only the
 //! caller's own source chain; every write uses the default Strict chain-top
 //! ordering, so a concurrent write makes this call fail with nothing written.
 
-use crate::chain::{decode, fail, own_record, records_of};
+use crate::chain::{fail, Own};
 use hdk::prelude::*;
 use site_builder_integrity::project::check_project;
 use site_builder_integrity::*;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::BTreeMap;
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct FirstRevisionInput {
@@ -115,6 +116,7 @@ pub struct SaveOutput {
 }
 
 struct StoredRevision {
+    /// The action (metadata only; content is in `rev`).
     record: Record,
     rev: DraftRevision,
 }
@@ -133,33 +135,50 @@ fn meta(s: &StoredRevision) -> RevisionMeta {
     }
 }
 
-fn all_revisions() -> ExternResult<Vec<StoredRevision>> {
-    records_of(UnitEntryTypes::DraftRevision, true)?
-        .into_iter()
-        .map(|record| {
-            Ok(StoredRevision {
-                rev: decode(&record)?,
-                record,
-            })
-        })
-        .collect()
+fn stored(own: &Own, a: &Record) -> ExternResult<StoredRevision> {
+    Ok(StoredRevision {
+        record: a.clone(),
+        rev: own.fetch(a)?,
+    })
 }
 
-fn site_revisions(site: &ActionHash) -> ExternResult<Vec<StoredRevision>> {
-    Ok(all_revisions()?
-        .into_iter()
-        .filter(|s| &s.rev.site == site)
-        .collect())
+/// Every revision of `site`, oldest first. Exact: each revision committed after
+/// the website was created is read and its `site` field checked (action
+/// metadata cannot tell which website a revision belongs to). Revisions of a
+/// website can only follow its creation (integrity: earlier-on-chain parent).
+fn site_revisions(own: &Own, site_action: &Record) -> ExternResult<Vec<StoredRevision>> {
+    let since = site_action.action().action_seq();
+    let site = site_action.action_address();
+    let mut out = Vec::new();
+    for a in own.of_type(UnitEntryTypes::DraftRevision)? {
+        if a.action().action_seq() > since {
+            let s = stored(own, a)?;
+            if &s.rev.site == site {
+                out.push(s);
+            }
+        }
+    }
+    Ok(out)
 }
 
-fn all_sites() -> ExternResult<Vec<(Record, SiteDraft)>> {
-    records_of(UnitEntryTypes::SiteDraft, true)?
+/// The latest revision of `site`: newest first, stop at the first match.
+/// Usually the newest revision on the chain, so one read.
+fn latest_of(own: &Own, site_action: &Record) -> ExternResult<Option<StoredRevision>> {
+    let since = site_action.action().action_seq();
+    for a in own
+        .of_type(UnitEntryTypes::DraftRevision)?
         .into_iter()
-        .map(|r| {
-            let d = decode(&r)?;
-            Ok((r, d))
-        })
-        .collect()
+        .rev()
+    {
+        if a.action().action_seq() <= since {
+            break;
+        }
+        let s = stored(own, a)?;
+        if &s.rev.site == site_action.action_address() {
+            return Ok(Some(s));
+        }
+    }
+    Ok(None)
 }
 
 fn summary(record: &Record, draft: &SiteDraft, revisions: &[&StoredRevision]) -> SiteSummary {
@@ -177,9 +196,9 @@ fn summary(record: &Record, draft: &SiteDraft, revisions: &[&StoredRevision]) ->
     }
 }
 
-fn require_site(site: &ActionHash) -> ExternResult<(Record, SiteDraft)> {
-    match own_record(UnitEntryTypes::SiteDraft, site)? {
-        Some(r) => Ok((r.clone(), decode(&r)?)),
+fn require_site(own: &Own, site: &ActionHash) -> ExternResult<(Record, SiteDraft)> {
+    match own.get(UnitEntryTypes::SiteDraft, site)? {
+        Some(found) => Ok(found),
         None => fail(
             "NOT_FOUND",
             "website not found on this agent's source chain",
@@ -207,29 +226,18 @@ fn check_inputs(
 }
 
 /// Every link must name an AssetBlob on the caller's chain with that digest.
-fn check_assets(assets: &[AssetLink]) -> ExternResult<()> {
-    if assets.is_empty() {
-        return Ok(());
-    }
-    let wanted: HashSet<&ActionHash> = assets.iter().map(|a| &a.blob).collect();
-    let entry_hashes: HashSet<EntryHash> = records_of(UnitEntryTypes::AssetBlob, false)?
-        .iter()
-        .filter(|r| wanted.contains(r.action_address()))
-        .filter_map(|r| r.action().entry_hash().cloned())
-        .collect();
-    let mut digests: HashMap<ActionHash, [u8; 32]> = HashMap::new();
-    if !entry_hashes.is_empty() {
-        let filter = ChainQueryFilter::new()
-            .entry_type(EntryType::try_from(UnitEntryTypes::AssetBlob)?)
-            .entry_hashes(entry_hashes)
-            .include_entries(true);
-        for r in query(filter)? {
-            let blob: AssetBlob = decode(&r)?;
-            digests.insert(r.action_address().clone(), blob.sha256);
-        }
-    }
+/// Links identical to ones in `verified` (the parent revision's, checked when
+/// it was committed; entries are immutable) are not read again.
+fn check_assets(own: &Own, assets: &[AssetLink], verified: &[AssetLink]) -> ExternResult<()> {
     for link in assets {
-        if digests.get(&link.blob) != Some(&link.sha256) {
+        if verified.contains(link) {
+            continue;
+        }
+        let ok = match own.get::<AssetBlob>(UnitEntryTypes::AssetBlob, &link.blob)? {
+            Some((_, blob)) => blob.sha256 == link.sha256,
+            None => false,
+        };
+        if !ok {
             return fail(
                 "INVALID",
                 "an image reference does not match an image in this agent's repository",
@@ -254,9 +262,42 @@ struct NewRevision<'a> {
 }
 
 /// The save algorithm (ADR 0010): replay → stale → unchanged → assets → commit.
-fn commit_revision(n: NewRevision, existing: Vec<StoredRevision>) -> ExternResult<SaveOutput> {
-    let all = all_revisions()?;
-    if let Some(prev) = all.iter().find(|s| s.rev.op_id == n.op_id) {
+///
+/// Evaluated over a WINDOW (ADR 0013): the expected parent plus every revision
+/// committed after it (or, with no expected parent, after the website's
+/// creation). That window decides all three questions exactly:
+/// - a genuine replay re-sends the same expected parent, so the revision it may
+///   have committed lies after that parent: it is in the window;
+/// - the request is stale exactly when a revision of this website exists after
+///   the expected parent (or the expected parent is not one of its revisions);
+/// - otherwise the expected parent IS the latest revision.
+///
+/// Strict chain-top ordering still makes check-then-commit atomic.
+fn commit_revision(own: &Own, site_action: &Record, n: NewRevision) -> ExternResult<SaveOutput> {
+    let revs = own.of_type(UnitEntryTypes::DraftRevision)?;
+    let (anchor_seq, parent) = match n.expected_parent {
+        Some(p) => match revs.iter().find(|a| a.action_address() == p) {
+            Some(a) => (a.action().action_seq(), Some(stored(own, a)?)),
+            // Not one of our revisions: it can never be the latest, and no
+            // revision with this request's op can follow it.
+            None => return fail("STALE", "expected parent is not the latest revision"),
+        },
+        None => (site_action.action().action_seq(), None),
+    };
+    let mut window = Vec::new();
+    for a in revs.iter().rev() {
+        if a.action().action_seq() <= anchor_seq {
+            break;
+        }
+        window.push(stored(own, a)?);
+    }
+
+    // 1. Replay (before staleness, ADR 0011).
+    if let Some(prev) = window
+        .iter()
+        .chain(parent.iter())
+        .find(|s| s.rev.op_id == n.op_id)
+    {
         if &prev.rev.site == n.site
             && same_content(&prev.rev, n.name, n.project_json, n.assets)
             && prev.rev.restored_from == n.restored_from
@@ -268,14 +309,15 @@ fn commit_revision(n: NewRevision, existing: Vec<StoredRevision>) -> ExternResul
         }
         return fail("INVALID", "op_id was already used for different content");
     }
-    let latest = existing
-        .iter()
-        .max_by_key(|s| s.record.action().action_seq());
-    let latest_hash = latest.map(|l| l.record.action_address().clone());
-    if &latest_hash != n.expected_parent {
+    // 2. Stale.
+    let newer_of_site = window.iter().any(|s| &s.rev.site == n.site);
+    let parent_of_other_site = parent.as_ref().is_some_and(|p| &p.rev.site != n.site);
+    if newer_of_site || parent_of_other_site {
         return fail("STALE", "expected parent is not the latest revision");
     }
-    if let Some(l) = latest {
+    let latest = parent;
+    // 3. Unchanged.
+    if let Some(l) = &latest {
         if same_content(&l.rev, n.name, n.project_json, n.assets) {
             return Ok(SaveOutput {
                 status: SaveStatus::Unchanged,
@@ -283,11 +325,17 @@ fn commit_revision(n: NewRevision, existing: Vec<StoredRevision>) -> ExternResul
             });
         }
     }
-    check_assets(n.assets)?;
+    // 4. Asset bindings (new ones only).
+    check_assets(
+        own,
+        n.assets,
+        latest.as_ref().map_or(&[][..], |l| &l.rev.assets[..]),
+    )?;
+    // 5. Commit.
     let rev = DraftRevision {
         schema_version: SCHEMA_VERSION,
         site: n.site.clone(),
-        parent: latest_hash,
+        parent: latest.map(|l| l.record.action_address().clone()),
         name: n.name.to_string(),
         project_json: n.project_json.to_string(),
         assets: n.assets.to_vec(),
@@ -295,20 +343,17 @@ fn commit_revision(n: NewRevision, existing: Vec<StoredRevision>) -> ExternResul
         op_id: n.op_id.to_string(),
     };
     let hash = create_entry(EntryTypes::DraftRevision(rev.clone()))?;
-    let record = get_scratch_record(&hash, UnitEntryTypes::DraftRevision)?;
+    let record = scratch_action(&hash, UnitEntryTypes::DraftRevision)?;
     Ok(SaveOutput {
         status: SaveStatus::Created,
         revision: meta(&StoredRevision { record, rev }),
     })
 }
 
-/// The record just written in this call (visible to `query` via the scratch space).
-fn get_scratch_record(hash: &ActionHash, t: UnitEntryTypes) -> ExternResult<Record> {
-    match records_of(t, false)?
-        .into_iter()
-        .find(|r| r.action_address() == hash)
-    {
-        Some(r) => Ok(r),
+/// The action just written in this call (visible to `query` via the scratch space).
+fn scratch_action(hash: &ActionHash, t: UnitEntryTypes) -> ExternResult<Record> {
+    match Own::load()?.find(t, hash)? {
+        Some(r) => Ok(r.clone()),
         None => fail("INTERNAL", "committed record not visible"),
     }
 }
@@ -326,13 +371,17 @@ pub fn create_site(input: CreateSiteInput) -> ExternResult<CreateSiteOutput> {
             &first.op_id,
         )?;
     }
-    let sites = all_sites()?;
-    if let Some((record, draft)) = sites.iter().find(|(_, d)| d.site_id == input.site_id) {
-        let revs = site_revisions(record.action_address())?;
-        return Ok(CreateSiteOutput {
-            summary: summary(record, draft, &revs.iter().collect::<Vec<_>>()),
-            created: false,
-        });
+    let own = Own::load()?;
+    // Idempotent by site_id (SiteDraft entries are small).
+    for a in own.of_type(UnitEntryTypes::SiteDraft)? {
+        let draft: SiteDraft = own.fetch(a)?;
+        if draft.site_id == input.site_id {
+            let revs = site_revisions(&own, a)?;
+            return Ok(CreateSiteOutput {
+                summary: summary(a, &draft, &revs.iter().collect::<Vec<_>>()),
+                created: false,
+            });
+        }
     }
     let draft = SiteDraft {
         schema_version: SCHEMA_VERSION,
@@ -340,10 +389,13 @@ pub fn create_site(input: CreateSiteInput) -> ExternResult<CreateSiteOutput> {
         name: input.name.clone(),
     };
     let site = create_entry(EntryTypes::SiteDraft(draft.clone()))?;
-    let site_record = get_scratch_record(&site, UnitEntryTypes::SiteDraft)?;
+    let site_record = scratch_action(&site, UnitEntryTypes::SiteDraft)?;
     let mut revs = Vec::new();
     if let Some(first) = input.first {
+        let own = Own::load()?;
         let out = commit_revision(
+            &own,
+            &site_record,
             NewRevision {
                 site: &site,
                 expected_parent: &None,
@@ -353,10 +405,9 @@ pub fn create_site(input: CreateSiteInput) -> ExternResult<CreateSiteOutput> {
                 restored_from: None,
                 op_id: &first.op_id,
             },
-            Vec::new(),
         )?;
-        revs = site_revisions(&site)?;
         debug_assert_eq!(out.status, SaveStatus::Created);
+        revs = site_revisions(&Own::load()?, &site_record)?;
     }
     Ok(CreateSiteOutput {
         summary: summary(&site_record, &draft, &revs.iter().collect::<Vec<_>>()),
@@ -366,8 +417,17 @@ pub fn create_site(input: CreateSiteInput) -> ExternResult<CreateSiteOutput> {
 
 #[hdk_extern]
 pub fn list_sites() -> ExternResult<Vec<SiteSummary>> {
-    let sites = all_sites()?;
-    let revisions = all_revisions()?;
+    let own = Own::load()?;
+    let mut sites = Vec::new();
+    for a in own.of_type(UnitEntryTypes::SiteDraft)? {
+        sites.push((a, own.fetch::<SiteDraft>(a)?));
+    }
+    // Every revision is read once (no image bytes): which website it belongs
+    // to is only in its content.
+    let mut revisions = Vec::new();
+    for a in own.of_type(UnitEntryTypes::DraftRevision)? {
+        revisions.push(stored(&own, a)?);
+    }
     let mut by_site: BTreeMap<ActionHash, Vec<&StoredRevision>> = BTreeMap::new();
     for r in &revisions {
         by_site.entry(r.rev.site.clone()).or_default().push(r);
@@ -391,35 +451,31 @@ pub fn list_sites() -> ExternResult<Vec<SiteSummary>> {
 
 #[hdk_extern]
 pub fn get_site(input: SiteInput) -> ExternResult<SiteSummary> {
-    let (record, draft) = require_site(&input.site)?;
-    let revs = site_revisions(&input.site)?;
+    let own = Own::load()?;
+    let (record, draft) = require_site(&own, &input.site)?;
+    let revs = site_revisions(&own, &record)?;
     Ok(summary(&record, &draft, &revs.iter().collect::<Vec<_>>()))
 }
 
 #[hdk_extern]
 pub fn list_revisions(input: SiteInput) -> ExternResult<Vec<RevisionMeta>> {
-    require_site(&input.site)?;
-    let mut metas: Vec<RevisionMeta> = site_revisions(&input.site)?.iter().map(meta).collect();
+    let own = Own::load()?;
+    let (record, _) = require_site(&own, &input.site)?;
+    let mut metas: Vec<RevisionMeta> = site_revisions(&own, &record)?.iter().map(meta).collect();
     metas.sort_by_key(|m| std::cmp::Reverse(m.chain_seq));
     Ok(metas)
 }
 
 #[hdk_extern]
 pub fn load_revision(input: LoadRevisionInput) -> ExternResult<RevisionContent> {
-    require_site(&input.site)?;
+    let own = Own::load()?;
+    let (record, _) = require_site(&own, &input.site)?;
     let found = match &input.revision {
-        Some(h) => own_record(UnitEntryTypes::DraftRevision, h)?
-            .map(|record| {
-                Ok::<_, WasmError>(StoredRevision {
-                    rev: decode(&record)?,
-                    record,
-                })
-            })
-            .transpose()?
+        Some(h) => own
+            .get::<DraftRevision>(UnitEntryTypes::DraftRevision, h)?
+            .map(|(record, rev)| StoredRevision { record, rev })
             .filter(|s| s.rev.site == input.site),
-        None => site_revisions(&input.site)?
-            .into_iter()
-            .max_by_key(|s| s.record.action().action_seq()),
+        None => latest_of(&own, &record)?,
     };
     match found {
         Some(s) => Ok(RevisionContent {
@@ -439,9 +495,11 @@ pub fn save_revision(input: SaveRevisionInput) -> ExternResult<SaveOutput> {
         &input.assets,
         &input.op_id,
     )?;
-    require_site(&input.site)?;
-    let existing = site_revisions(&input.site)?;
+    let own = Own::load()?;
+    let (site_record, _) = require_site(&own, &input.site)?;
     commit_revision(
+        &own,
+        &site_record,
         NewRevision {
             site: &input.site,
             expected_parent: &input.expected_parent,
@@ -451,7 +509,6 @@ pub fn save_revision(input: SaveRevisionInput) -> ExternResult<SaveOutput> {
             restored_from: None,
             op_id: &input.op_id,
         },
-        existing,
     )
 }
 
@@ -460,29 +517,25 @@ pub fn restore_revision(input: RestoreRevisionInput) -> ExternResult<SaveOutput>
     if let Err(e) = check_op_id(&input.op_id) {
         return fail("INVALID", e);
     }
-    require_site(&input.site)?;
-    let existing = site_revisions(&input.site)?;
-    let Some(target) = existing
-        .iter()
-        .find(|s| s.record.action_address() == &input.revision)
+    let own = Own::load()?;
+    let (site_record, _) = require_site(&own, &input.site)?;
+    let Some((_, target)) = own
+        .get::<DraftRevision>(UnitEntryTypes::DraftRevision, &input.revision)?
+        .filter(|(_, r)| r.site == input.site)
     else {
         return fail("NOT_FOUND", "revision not found for this website");
     };
-    let (name, json, assets) = (
-        target.rev.name.clone(),
-        target.rev.project_json.clone(),
-        target.rev.assets.clone(),
-    );
     commit_revision(
+        &own,
+        &site_record,
         NewRevision {
             site: &input.site,
             expected_parent: &input.expected_parent,
-            name: &name,
-            project_json: &json,
-            assets: &assets,
+            name: &target.name,
+            project_json: &target.project_json,
+            assets: &target.assets,
             restored_from: Some(input.revision.clone()),
             op_id: &input.op_id,
         },
-        existing,
     )
 }

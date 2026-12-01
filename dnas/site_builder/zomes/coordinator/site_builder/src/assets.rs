@@ -5,7 +5,7 @@
 //! from the same owner produce the same entry hash. `put_asset` finds an
 //! existing copy by entry hash without loading any image bytes.
 
-use crate::chain::{decode, fail, own_record, records_of};
+use crate::chain::{fail, Own};
 use hdk::prelude::*;
 use sha2::{Digest, Sha256};
 use site_builder_integrity::image::{sniff, ALLOWED_MIME};
@@ -60,9 +60,9 @@ fn meta(blob: ActionHash, b: &AssetBlob, deduplicated: bool) -> AssetMeta {
 }
 
 /// The owner's salt, created on first use (in the same atomic call as the blob).
-fn owner_salt() -> ExternResult<([u8; 32], bool)> {
-    if let Some(r) = records_of(UnitEntryTypes::AssetSalt, true)?.first() {
-        let s: AssetSalt = decode(r)?;
+fn owner_salt(own: &Own) -> ExternResult<([u8; 32], bool)> {
+    if let Some(a) = own.of_type(UnitEntryTypes::AssetSalt)?.first() {
+        let s: AssetSalt = own.fetch(a)?;
         return Ok((s.salt, false));
     }
     let bytes = random_bytes(32)?;
@@ -103,7 +103,8 @@ pub fn put_asset(input: PutAssetInput) -> ExternResult<AssetMeta> {
             "declared media type does not match the file signature",
         );
     }
-    let (salt, new_salt) = owner_salt()?;
+    let own = Own::load()?;
+    let (salt, new_salt) = owner_salt(&own)?;
     let blob = AssetBlob {
         schema_version: SCHEMA_VERSION,
         sha256: digest,
@@ -115,7 +116,10 @@ pub fn put_asset(input: PutAssetInput) -> ExternResult<AssetMeta> {
     };
     if !new_salt {
         let eh = hash_entry(&blob)?;
-        if let Some(existing) = records_of(UnitEntryTypes::AssetBlob, false)?
+        // Deduplication from action metadata alone: the salted entry hash is
+        // in every action, so no image bytes are loaded.
+        if let Some(existing) = own
+            .of_type(UnitEntryTypes::AssetBlob)?
             .into_iter()
             .find(|r| r.action().entry_hash() == Some(&eh))
         {
@@ -128,14 +132,11 @@ pub fn put_asset(input: PutAssetInput) -> ExternResult<AssetMeta> {
 
 #[hdk_extern]
 pub fn get_asset(input: GetAssetInput) -> ExternResult<AssetData> {
-    match own_record(UnitEntryTypes::AssetBlob, &input.blob)? {
-        Some(r) => {
-            let b: AssetBlob = decode(&r)?;
-            Ok(AssetData {
-                meta: meta(input.blob, &b, false),
-                data: b.data,
-            })
-        }
+    match Own::load()?.get::<AssetBlob>(UnitEntryTypes::AssetBlob, &input.blob)? {
+        Some((_, b)) => Ok(AssetData {
+            meta: meta(input.blob, &b, false),
+            data: b.data,
+        }),
         None => fail("NOT_FOUND", "image not found in this agent's repository"),
     }
 }
