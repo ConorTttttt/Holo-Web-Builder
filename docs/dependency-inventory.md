@@ -162,3 +162,17 @@ nix develop -c npm ls --all                                            # npm tre
 # npm TSV: generated from package-lock.json (packages → version, license, dev/optional flags, resolved)
 ```
 The TSV files were produced from these outputs (see headers in each file).
+
+## Milestone 5 architecture gate (1 December 2026)
+- **No new npm or Rust dependency, and no version change.**
+- `experiments/m5-publishing-feasibility/` is a separate Cargo workspace whose
+  `Cargo.lock` is a copy of the product lockfile. It uses only crates already pinned
+  (hdi, hdk, serde, serde_bytes, holochain_serialized_bytes; dev: holochain, tokio, sha2,
+  serde_json).
+- **Advisory candidate conductor** (evaluation only, not a project dependency). It was
+  built from the unmodified `holochain-0.7.1.crate` with our lockfile's resolution:
+  - `kitsune2_*` 0.5.4;
+  - iroh 1.5.0;
+  - `noq-*` 1.5.0;
+  - rusqlite 0.37.0.
+  Details: `security/advisory-assessment.md` §6.

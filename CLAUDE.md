@@ -111,6 +111,21 @@ nix develop -c cargo fmt --all -- --check
   always comes from entry content, never from action metadata.
 - The `io-stats` coordinator feature is benchmark-only: never in `dna.yaml` or the hApp.
 
+## Publishing gate (M5) — ADR 0014/0015 are PROPOSED, not approved
+- Until the owner approves ADR 0014: add NO publishing entry types to any product zome,
+  change no product DNA, and never install anything into a developer data directory.
+- `experiments/m5-publishing-feasibility/` is SYNTHETIC: its own Cargo workspace, never a
+  member of the product workspace, never in `workdir/happ.yaml`. Verify with
+  `nix develop -c bash scripts/verify-m5-gate.sh`.
+- Two integrity zomes cannot be linked into one native test binary (`__num_entry_types`
+  symbol clash): test other DNAs through their WASM with wire-type mirrors.
+- Never uninstall an app to "roll back": in 0.7.1 uninstall deletes the cell databases.
+  Disable instead. `dumpFullState` returns capability secrets: admin-only, never logged.
+- Sweettest `exchange_peer_info` (batch) never completes when DNAs are not on every
+  conductor (per-installation website seeds); inject peers and wait per cell instead.
+- The advisory candidate conductor (`.dev/advisory-candidate/bin/holochain`) is for
+  isolated evaluation only; the project pin stays Holonix 0.7.1 until the owner decides.
+
 ## Network and privacy
 - Dev/test networks: project-owned loopback bootstrap/relay plus a random network seed.
   Never use public bootstrap or relay URLs (`hc sandbox generate` writes them; do not use it).

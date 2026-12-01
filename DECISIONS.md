@@ -29,6 +29,21 @@ This register supersedes the v0.1 decision questionnaire. Confirmed choices are 
 | Revision performance | Coordinator-only optimisation approved and preferred; **no new integrity entry type without further approval** |
 | Formats | `.openweb` extension and internal names are reversible engineering decisions |
 
+### A2. Owner decisions recorded in Milestone 5 (1 December 2026)
+Verbatim authorisation: `docs/plan/2026-12-01-milestone-5-authorisation.md`.
+
+| Topic | Decision | Applied |
+|---|---|---|
+| M4 | **Accepted.** Coordinator-only performance work approved. `milestone-4-portability` approved for local integration | `verify-m4.sh` 27/27 re-run, then fast-forward of `main`; tag `m4-portability-and-export`; nothing pushed |
+| Project format | `.openweb` extension and versioned format **approved**. Keep backward compatibility; no unnecessary format change in M5 | No format change |
+| Cleanup | The 52 disposable M4 test-conductor dirs (≈3.3 GB) **approved and removed** after the checks (paths, symlinks, processes, contents). Logs and configs preserved in `.dev/logs/cleanup-m5/` | Done: 52 dirs, 3,281 MB |
+| Recovery copy, developer databases | **Retain** | Untouched |
+| M3 benchmark worktree | **Retain** until reproducibility is confirmed and patches recorded | Kept. Reproducibility confirmed (gate report §7); release proposed |
+| Revision index entry | **Not now.** A new integrity entry type needs separate approval | Not implemented |
+| Conductor advisories | Pinned conductor for isolated dev only. Investigate a compatible 0.7.x with `noq-proto` ≥ 1.5 in a separate environment. **No unofficial fork, no unstable release, no upstream contact** without approval. Prepare the disclosure draft | Candidate evaluation (gate report §6); draft 05 revised, not sent |
+| Publishing architecture | Option B provisionally favoured. **Gate: approval needed** before the final publishing integrity schema or any change to user databases | ADR 0014 **proposed**. T03 below is unchanged until approved |
+| Website authenticity ("OpenWeb Trust") | Research and threat model only; no implementation beyond signed publication and verification | ADR 0015 **proposed**; research docs |
+
 ## B. Reversible engineering defaults (review at plan gate)
 | ID | Decision | Default / rationale |
 |---|---|---|

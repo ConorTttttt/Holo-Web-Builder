@@ -195,3 +195,14 @@ are unchanged from M2.
 - Public publishing types (`PublishedSite`, `Release`, `SiteReleases` link) remain
   planned for M5. Public records must not contain private site ids, revision hashes,
   asset content or credentials.
+
+## 7. Publishing schema (Milestone 5) — PROPOSED, not committed
+
+See ADR 0014 §7. Records:
+- `PublishedSite` (public);
+- `Release` (public);
+- `PublishBinding` (private, with a 32-byte nonce);
+- the `SiteReleases` link.
+
+The product DNA is unchanged until the owner approves. The synthetic feasibility schema
+is in `experiments/m5-publishing-feasibility/zomes/integrity/src/lib.rs`.

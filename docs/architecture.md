@@ -186,3 +186,19 @@ nothing automatically from other origins. Publishing and hosting are planned.
 - **Revision lookup performance:** [ADR 0013](adr/0013-revision-lookup-performance.md).
 - **The exported website runs with no Holochain, launcher, editor or network.** This was
   tested with both conductors stopped, behind a throwaway loopback static server.
+
+## 8. Publishing (Milestone 5) — PROPOSED, awaiting approval at the architecture gate
+
+Nothing in sections 1–7 has changed. The proposal (ADR 0014):
+- keep the website DNA and app (`openweb_studio`) unchanged;
+- add a **separate publishing DNA in its own app** (`openweb_publishing`), installed
+  additively for the **same agent key**;
+- the launcher reads the saved revision from the website cell and commits every
+  publishing record in **one** call to the publishing cell;
+- the website DNA keeps its per-installation network seed. The publishing DNA uses one
+  shared seed (test seeds only during development).
+
+Future authenticity records (domains, credentials, rotation, reports) would live in
+separate trust DNA(s) (ADR 0015).
+
+Evidence: `docs/milestone-reports/m5-architecture-gate.md`.
