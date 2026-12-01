@@ -53,7 +53,7 @@ step 25-static-host-image        bash -c 'nix build .#static-host-image -o .dev/
 step 26-e2e-hosting-lab          bash -c 'cd ui && OPENWEB_HOSTING_LAB=1 npx playwright test --project=hosting'
 # The deployment CLI on committed fixtures: a real package inspects; stale evidence and an
 # editable project are refused with the documented codes.
-step 27-host-cli-fixtures        bash -c "node scripts/openweb-host.ts inspect --package $FIX/release-v1-website.zip && ! node scripts/openweb-host.ts inspect --package ui/tests/fixtures/archives/valid/synthetic-bakery.openweb && e=$FIX/host-peer-evidence-v1.json && n=\$(node -e \"const e=require('./'+process.argv[1]);console.log(e.network.publishingDna,e.release.site,e.release.author,e.release.release)\" \$e) && set -- \$n && h=\$(mktemp -d) && o=\$(node scripts/openweb-host.ts deploy --host-root \$h/host --label bakery --package $FIX/release-v1-website.zip --evidence \$e --network \$1 --site \$2 --publisher \$3 --release \$4); c=\$?; echo \"\$o\"; rm -rf \$h; test \$c -eq 1 && grep -q EVIDENCE_STALE <<<\"\$o\""
+step 27-host-cli-fixtures        bash scripts/hosting/check-cli-fixtures.sh
 step 28-no-lab-objects-left      bash -c '! docker ps -aq --filter label=openweb.lab | grep . && ! docker network ls -q --filter label=openweb.lab | grep . && ! docker volume ls -q --filter label=openweb.lab | grep .'
 
 # ---- audits, scans, hygiene --------------------------------------------------------------
