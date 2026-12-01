@@ -27,10 +27,10 @@ export function WelcomeScreen({ connection, navigate }: { connection: Connection
             <strong>Local first.</strong> Your work stays on your computer, in your own Holochain. No account needed.
           </li>
           <li>
-            <strong>Yours to take anywhere.</strong> Export and host your website wherever you choose (coming in a later version).
+            <strong>Yours to take anywhere.</strong> Export your website's files and host them on any static web server.
           </li>
         </ul>
-        <p className="ow-welcome__note ow-muted">This is an early development preview. Saving, exporting and publishing are not available yet.</p>
+        <p className="ow-welcome__note ow-muted">This is an early development preview. Hosting from inside OpenWeb Studio is not available yet.</p>
       </main>
     </div>
   );

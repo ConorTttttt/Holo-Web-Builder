@@ -16,23 +16,8 @@ import { verifyHostedWebsite, type HostedReport } from "./hosted-verify.ts";
 import { authoriseDeployment, inspectPackage, type DeployExpectation, type DeployRefusal, type PackageIssue } from "./package.ts";
 import { ReleaseStore, StoreError, type DeploymentRecord } from "./release-store.ts";
 
-export type ProviderAvailability = "available-development-preview" | "available" | "not-available" | "unverified";
-
-export interface ProviderInfo {
-  id: "export-files" | "self-hosted" | "holo-hosting" | "my-holoport";
-  name: string;
-  availability: ProviderAvailability;
-  /** One factual sentence; shown in the UI. */
-  summary: string;
-}
-
-/** What OpenWeb Studio can truthfully offer (M6). Changing a status needs evidence. */
-export const PROVIDER_CATALOGUE: readonly ProviderInfo[] = [
-  { id: "export-files", name: "Export website files", availability: "available", summary: "Download the website files of a saved version or a release, for any static web server." },
-  { id: "self-hosted", name: "Self-hosted server", availability: "available-development-preview", summary: "Development preview, command line only: a host verifies a release with its own publishing peer, then serves it with Caddy." },
-  { id: "holo-hosting", name: "Holo Hosting", availability: "not-available", summary: "Not available: Holo offers no self-service deployment interface for static websites that OpenWeb Studio could use." },
-  { id: "my-holoport", name: "My HoloPort", availability: "unverified", summary: "Not verified: a HoloPort runs the same Edge Node container, but no HoloPort hardware has been tested." },
-];
+/** What OpenWeb Studio can truthfully offer (M6): one catalogue, shared with the UI. */
+export { PROVIDER_CATALOGUE, type ProviderAvailability, type ProviderInfo } from "../../shared/hosting-providers.ts";
 
 export interface ProviderCapabilities {
   provider: "local-static";

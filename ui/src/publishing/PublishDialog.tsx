@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { AppError } from "../../../shared/app-errors";
+import { HostingOptions } from "./HostingOptions";
 import type { PreparedPublicationDto, PublicationStateDto, PublishResultDto } from "../../../shared/launcher-api";
 import { newOperationId } from "../domain/content";
 import type { AssetRepository, ProjectId, ProjectRepository, RevisionId, RevisionMeta } from "../domain/types";
@@ -405,6 +406,7 @@ function DoneStep({ result, prepared, receipts }: { result: PublishResultDto; pr
         </dd>
       </dl>
       <p className="ow-muted">Share the release, public website and network values with anyone who wants to check website files independently.</p>
+      <HostingOptions />
     </div>
   );
 }

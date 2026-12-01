@@ -309,5 +309,16 @@
 .ow-publish__confirm { display: flex; gap: var(--ow-space-2); align-items: flex-start; margin-top: var(--ow-space-4); font-weight: var(--ow-weight-semibold); }
 .ow-publish__confirm input { margin-top: 3px; }
 .ow-publish__facts { margin: var(--ow-space-3) 0; padding-left: var(--ow-space-5); }
+/* Milestone 6: hosting options (publish dialog, after a release is recorded). Tokens only. */
+.ow-hosting { margin-top: var(--ow-space-5); border-top: var(--ow-border); padding-top: var(--ow-space-4); }
+.ow-hosting__title { margin: 0 0 var(--ow-space-3); font-size: var(--ow-text-lg); }
+.ow-hosting__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ow-space-3); }
+.ow-hosting__item { border: var(--ow-border); border-radius: var(--ow-radius-md); padding: var(--ow-space-3) var(--ow-space-4); background: var(--ow-color-surface); }
+.ow-hosting__item p { margin: var(--ow-space-1) 0 0; }
+.ow-hosting__head { display: flex; align-items: center; gap: var(--ow-space-2); flex-wrap: wrap; }
+.ow-hosting__details { margin-top: var(--ow-space-2); }
+.ow-hosting__details > summary { cursor: pointer; color: var(--ow-color-accent-text); }
+.ow-hosting__details > summary:focus-visible { outline: var(--ow-focus-outline); box-shadow: var(--ow-focus-ring); border-radius: var(--ow-radius-sm); }
+.ow-hosting__cmd { margin: var(--ow-space-2) 0; padding: var(--ow-space-2) var(--ow-space-3); background: var(--ow-color-surface-sunken); border-radius: var(--ow-radius-sm); white-space: pre-wrap; font-size: var(--ow-text-sm); }
 .ow-verify__list { list-style: none; padding: 0; margin: var(--ow-space-3) 0; display: grid; gap: var(--ow-space-2); }
 .ow-publish__summary .ow-mono, .ow-verify__list .ow-mono { overflow-wrap: anywhere; }
