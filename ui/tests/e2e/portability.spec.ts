@@ -309,14 +309,19 @@ test("preview shows the generated website, isolated, at desktop, tablet and mobi
   await expect(dialog).toBeHidden();
 });
 
-test("publish stays unavailable and exporting is not publishing", async () => {
+// M5 (intentional change): Publish is now available for saved websites. Exporting still
+// publishes nothing: the publish review shows no release, and cancelling creates none.
+test("exporting is not publishing: the publish review shows no release, and cancelling creates none", async () => {
+  await expect(pageA.getByTestId("export-status")).toContainText("not published");
   const publish = pageA.getByTestId("publish");
-  await expect(publish).toHaveAttribute("aria-disabled", "true");
-  // aria-disabled keeps it focusable, so the reason is reachable from the keyboard.
+  await expect(publish).not.toHaveAttribute("aria-disabled", "true");
   await publish.focus();
   await pageA.keyboard.press("Enter");
-  await expect(pageA.getByTestId("status-message")).toContainText("Publishing is not available yet");
-  await expect(pageA.getByTestId("export-status")).toContainText("not published");
+  const dialog = pageA.getByRole("dialog", { name: "Publish a release" });
+  await expect(dialog.getByTestId("release-history-empty")).toBeVisible({ timeout: 30_000 });
+  await pageA.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(pageA.getByTestId("release-status")).toHaveCount(0);
 });
 
 test("keyboard only: open the export dialog, choose website files, export", async () => {

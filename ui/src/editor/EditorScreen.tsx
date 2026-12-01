@@ -15,6 +15,7 @@ import { discardWorkspace, getWorkspace, updateWorkspace } from "../workspace/te
 import { AssetRegistry, prepareImage } from "./assets";
 import { DEVICES, type DeviceId } from "./createEditor";
 import { ExportDialog, type ExportDone } from "./ExportDialog";
+import { PublishDialog, type Published } from "../publishing/PublishDialog";
 import { PreviewDialog } from "./PreviewDialog";
 import { staticSite } from "../portable/workflows";
 import type { BackupAsset } from "../portable/backup";
@@ -191,6 +192,8 @@ function EditorLoaded({ initial, connection, navigate, onConverted }: { initial:
   const [exportOpen, setExportOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [lastExport, setLastExport] = useState<{ kind: ExportDone["kind"]; at: number } | null>(null);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [lastRelease, setLastRelease] = useState<Published | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -467,7 +470,15 @@ function EditorLoaded({ initial, connection, navigate, onConverted }: { initial:
           <Button size="sm" variant="secondary" icon="export" data-testid="open-export" aria-disabled={connected ? undefined : "true"} title="Export an editable project or website files" onClick={() => (connected ? setExportOpen(true) : say("info", "Connect to your local Holochain to export. Exports are made from saved versions."))}>
             Export
           </Button>
-          <Button size="sm" variant="ghost" icon="publish" aria-disabled="true" data-testid="publish" onClick={() => unavailable(AVAILABILITY.publish.reason)} title={AVAILABILITY.publish.reason}>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon="publish"
+            aria-disabled={connected && saved ? undefined : "true"}
+            data-testid="publish"
+            title="Record a signed public release of a saved version (does not host the website)"
+            onClick={() => (connected && saved ? setPublishOpen(true) : unavailable(saved ? AVAILABILITY.publish.reason : "Save the website first. Only saved versions can be released."))}
+          >
             Publish
           </Button>
           <span id="save-reason" className="ow-visually-hidden">
@@ -515,6 +526,11 @@ function EditorLoaded({ initial, connection, navigate, onConverted }: { initial:
         {lastExport !== null ? (
           <span data-testid="export-status" className="ow-statusbar__item">
             {lastExport.kind === "project" ? "Exported as an editable project" : "Exported as website files"} at {time(lastExport.at)} · not published
+          </span>
+        ) : null}
+        {lastRelease !== null ? (
+          <span data-testid="release-status" className="ow-statusbar__item">
+            Release recorded at {time(lastRelease.at)} · not hosted
           </span>
         ) : null}
         <span className="ow-statusbar__item">{view.selected !== undefined && view.selected !== editor?.getWrapper() ? `Selected: ${labelOf(view.selected)}` : "Nothing selected"}</span>
@@ -573,6 +589,18 @@ function EditorLoaded({ initial, connection, navigate, onConverted }: { initial:
       </div>
 
       <ProjectJsonDialog open={jsonOpen} editor={editor} onClose={() => setJsonOpen(false)} onApplied={(n) => say("success", `Project JSON applied (${n} elements).`)} />
+      <PublishDialog
+        open={publishOpen}
+        onClose={() => setPublishOpen(false)}
+        projectId={projectId}
+        unsaved={unsaved || controller.hasUnconfirmedSave}
+        repo={repo}
+        assets={assetRepo}
+        onPublished={(p) => {
+          setLastRelease(p);
+          say("success", "Release recorded on this computer. Your website is not hosted yet.");
+        }}
+      />
       <ExportDialog
         open={exportOpen}
         onClose={() => setExportOpen(false)}

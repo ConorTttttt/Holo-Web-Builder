@@ -9,7 +9,7 @@
 import { appError, type AppError } from "../../../shared/app-errors";
 import { writeZip } from "../../../shared/zip";
 import { generateStaticSite, STATIC_ISSUE_TEXT, type StaticSite } from "../export/static-site";
-import type { AssetRef, AssetRepository, OperationId, ProjectId, ProjectRepository, ProjectSummary, RevisionMeta } from "../domain/types";
+import type { AssetRef, AssetRepository, OperationId, ProjectId, ProjectRepository, ProjectSummary, RevisionId, RevisionMeta } from "../domain/types";
 import type { ValidatedProject } from "../project/validate";
 import { BACKUP_EXTENSION, BACKUP_ISSUE_TEXT, buildBackup, downloadName, type BackupAsset, type BackupContent, type BuiltBackup } from "./backup";
 
@@ -27,7 +27,12 @@ export interface SavedSnapshot {
 
 /** Load the LATEST SAVED revision (never the editor's unsaved state). */
 export async function loadLatestSaved(repo: ProjectRepository, assets: AssetRepository, id: ProjectId): Promise<{ ok: true; snapshot: SavedSnapshot } | Failure> {
-  const r = await repo.loadRevision(id, null);
+  return loadSaved(repo, assets, id, null);
+}
+
+/** Load one SAVED revision (null = the latest) with every image it references. */
+export async function loadSaved(repo: ProjectRepository, assets: AssetRepository, id: ProjectId, revision: RevisionId | null): Promise<{ ok: true; snapshot: SavedSnapshot } | Failure> {
+  const r = await repo.loadRevision(id, revision);
   if (!r.ok) return fromApp(r.error);
   const out: BackupAsset[] = [];
   for (const ref of r.value.assets) {

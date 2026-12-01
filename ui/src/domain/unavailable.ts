@@ -14,7 +14,7 @@ export interface FeatureAvailability {
 }
 
 export const AVAILABILITY = {
-  publish: { available: false, reason: "Publishing is not available yet. It arrives in Milestone 5. Exporting does not publish anything." },
+  publish: { available: false, reason: "Connect to your local Holochain to publish. Releases are made from saved versions; exporting never publishes anything." },
   deleteWebsite: { available: false, reason: "Websites cannot be removed yet. Saved history stays in your local Holochain; removing a website from this list would not erase it." },
 } as const satisfies Record<string, FeatureAvailability>;
 

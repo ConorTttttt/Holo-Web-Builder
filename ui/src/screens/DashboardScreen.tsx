@@ -9,6 +9,7 @@ import { Button, Dialog, Field, Icon, Notice } from "../ui/primitives";
 import { createTemporaryWorkspace, discardWorkspace, useTemporaryWorkspaces } from "../workspace/temporaryWorkspaces";
 import { AppHeader } from "./AppHeader";
 import { ImportDialog } from "./ImportDialog";
+import { VerifyDialog } from "../publishing/VerifyDialog";
 import { ReconnectDialog } from "./ReconnectDialog";
 
 type SavedState = { state: "not-connected" } | { state: "loading" } | { state: "error"; error: AppError } | { state: "ready"; sites: ProjectSummary[] };
@@ -42,6 +43,7 @@ export function DashboardScreen({ connection, navigate }: { connection: Connecti
   const { saved, reload } = useSavedWebsites(connected);
   const [creating, setCreating] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [importing, setImporting] = useState(false);
   const [name, setName] = useState("");
   const [template, setTemplate] = useState<"blank" | "example">("example");
@@ -72,6 +74,16 @@ export function DashboardScreen({ connection, navigate }: { connection: Connecti
               onClick={() => (connected && saved.state === "ready" ? setImporting(true) : setReconnecting(connected ? false : true))}
             >
               Import project
+            </Button>
+            <Button
+              variant="secondary"
+              icon="check"
+              data-testid="verify-open"
+              aria-disabled={connected ? undefined : "true"}
+              title="Check website files against a recorded release"
+              onClick={() => (connected ? setVerifying(true) : setReconnecting(true))}
+            >
+              Verify website files
             </Button>
             <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
               Create website
@@ -231,6 +243,7 @@ export function DashboardScreen({ connection, navigate }: { connection: Connecti
           navigate({ name: "editor", target: { kind: "site", id } });
         }}
       />
+      <VerifyDialog open={verifying} onClose={() => setVerifying(false)} />
       <ReconnectDialog open={reconnecting} connection={connection} onClose={() => setReconnecting(false)} />
     </div>
   );
