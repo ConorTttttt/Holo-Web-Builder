@@ -1,0 +1,83 @@
+diff --git a/dnas/site_builder/zomes/coordinator/site_builder/Cargo.toml b/dnas/site_builder/zomes/coordinator/site_builder/Cargo.toml
+index ceccb74..d252153 100644
+--- a/dnas/site_builder/zomes/coordinator/site_builder/Cargo.toml
++++ b/dnas/site_builder/zomes/coordinator/site_builder/Cargo.toml
+@@ -7,6 +7,9 @@ edition = "2021"
+ crate-type = ["cdylib", "rlib"]
+ name = "site_builder"
+ 
++[features]
++io-stats = []
++
+ [dependencies]
+ hdk = { workspace = true }
+ serde = { workspace = true }
+diff --git a/dnas/site_builder/zomes/coordinator/site_builder/src/chain.rs b/dnas/site_builder/zomes/coordinator/site_builder/src/chain.rs
+index cd48ebc..7e03974 100644
+--- a/dnas/site_builder/zomes/coordinator/site_builder/src/chain.rs
++++ b/dnas/site_builder/zomes/coordinator/site_builder/src/chain.rs
+@@ -19,9 +19,19 @@ fn entry_type(t: UnitEntryTypes) -> ExternResult<EntryType> {
+     EntryType::try_from(t)
+ }
+ 
++/// Benchmark instrumentation only (M4): counts reads under feature io-stats.
++pub fn chain_query(filter: ChainQueryFilter) -> ExternResult<Vec<Record>> {
++    #[cfg(feature = "io-stats")]
++    let with_entries = filter.include_entries;
++    let records = query(filter)?;
++    #[cfg(feature = "io-stats")]
++    crate::io::count_query(&records, with_entries)?;
++    Ok(records)
++}
++
+ /// All records of one of our entry types on this agent's chain, oldest first.
+ pub fn records_of(t: UnitEntryTypes, include_entries: bool) -> ExternResult<Vec<Record>> {
+-    query(
++    chain_query(
+         ChainQueryFilter::new()
+             .entry_type(entry_type(t)?)
+             .include_entries(include_entries)
+@@ -31,7 +41,7 @@ pub fn records_of(t: UnitEntryTypes, include_entries: bool) -> ExternResult<Vec<
+ 
+ /// Records of type `t` whose entry hash is `eh` (content loaded for those only).
+ pub fn records_with_entry(t: UnitEntryTypes, eh: EntryHash) -> ExternResult<Vec<Record>> {
+-    query(
++    chain_query(
+         ChainQueryFilter::new()
+             .entry_type(entry_type(t)?)
+             .entry_hashes([eh].into_iter().collect())
+diff --git a/dnas/site_builder/zomes/coordinator/site_builder/src/drafts.rs b/dnas/site_builder/zomes/coordinator/site_builder/src/drafts.rs
+index abd666f..2907a03 100644
+--- a/dnas/site_builder/zomes/coordinator/site_builder/src/drafts.rs
++++ b/dnas/site_builder/zomes/coordinator/site_builder/src/drafts.rs
+@@ -3,7 +3,7 @@
+ //! caller's own source chain; every write uses the default Strict chain-top
+ //! ordering, so a concurrent write makes this call fail with nothing written.
+ 
+-use crate::chain::{decode, fail, own_record, records_of};
++use crate::chain::{chain_query, decode, fail, own_record, records_of};
+ use hdk::prelude::*;
+ use site_builder_integrity::project::check_project;
+ use site_builder_integrity::*;
+@@ -223,7 +223,7 @@ fn check_assets(assets: &[AssetLink]) -> ExternResult<()> {
+             .entry_type(EntryType::try_from(UnitEntryTypes::AssetBlob)?)
+             .entry_hashes(entry_hashes)
+             .include_entries(true);
+-        for r in query(filter)? {
++        for r in chain_query(filter)? {
+             let blob: AssetBlob = decode(&r)?;
+             digests.insert(r.action_address().clone(), blob.sha256);
+         }
+diff --git a/dnas/site_builder/zomes/coordinator/site_builder/src/lib.rs b/dnas/site_builder/zomes/coordinator/site_builder/src/lib.rs
+index d4f7c24..05e8f20 100644
+--- a/dnas/site_builder/zomes/coordinator/site_builder/src/lib.rs
++++ b/dnas/site_builder/zomes/coordinator/site_builder/src/lib.rs
+@@ -8,6 +8,8 @@ use hdk::prelude::*;
+ pub mod assets;
+ pub mod chain;
+ pub mod drafts;
++#[cfg(feature = "io-stats")]
++pub mod io;
+ pub mod runtime;
+ 
+ /// No setup work: nothing is committed until the owner creates or saves something.

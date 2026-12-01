@@ -1,18 +1,22 @@
 //! Milestone 4 revision-history benchmark (M4B). Ignored by default; run with
-//!   npm run bench:revisions -- <label>
-//! (see scripts/m4-revision-bench.sh: builds the instrumented coordinator first).
+//!   nix develop -c bash scripts/m4-revision-bench.sh <label>
+//! (builds the instrumented coordinators first).
 //!
-//! One real conductor, real WASM, one agent, THREE websites on the same source
-//! chain with several images each. Revisions are added in the pattern an editing
-//! person produces: mostly to the website being edited (A), regularly to B, rarely
-//! to C. At each checkpoint (total revisions on the chain) it measures:
-//! - latency (p50/p95/max) through the SHIPPED coordinator `site_builder`;
-//! - what each operation reads, through the benchmark-only instrumented copy of
-//!   the same coordinator (`site_builder_io`, cargo feature `io-stats`) attached
-//!   to the same cell, so both see the same chain;
-//! - process memory (VmRSS, and VmHWM reset before the measured operations);
-//! - the conductor database size on disk and the logical payload committed.
-//! Output: JSON to $BENCH_OUT (default .dev/logs/m4/bench-<label>.json).
+//! BOTH implementations are measured on the SAME source chain at the same moment:
+//! - `site_builder`: the shipped M4 coordinator (targeted reads, ADR 0013);
+//! - `m3`: the unmodified Milestone 3 coordinator (tag m3-private-persistence),
+//!   attached to the same cell as an extra coordinator zome. Coordinators are not
+//!   part of the DNA, so both read and write the same data.
+//! Each also has a benchmark-only instrumented twin (`*_io`, cargo feature
+//! `io-stats`) that reports what an operation reads from the chain.
+//!
+//! The workload: one agent, THREE websites with several images each; revisions
+//! are added mostly to website A, regularly to B, rarely to C (the pattern of an
+//! editing person), through the M4 coordinator. At each checkpoint (total
+//! revisions on the chain), each implementation performs real saves of A and C
+//! and the read operations; memory (VmHWM reset per implementation) and the
+//! database size are recorded. Output: JSON to $BENCH_OUT
+//! (default .dev/logs/m4/bench-<label>.json).
 #![cfg(feature = "io-stats")]
 
 use holochain::prelude::*;
@@ -30,23 +34,46 @@ fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../..")
 }
 
-async fn dna() -> DnaFile {
-    let mut dna =
-        SweetDnaFile::from_bundle(&repo_root().join("dnas/site_builder/workdir/site_builder.dna"))
-            .await
-            .expect("run npm run build:happ");
-    let path = repo_root().join("target/io-stats/wasm32-unknown-unknown/release/site_builder.wasm");
+async fn coordinator(zome: &str, rel: &str) -> (ZomeName, CoordinatorZomeDef, DnaWasm) {
+    let path = repo_root().join(rel);
     let wasm = DnaWasm::from(
-        std::fs::read(&path).expect("instrumented WASM missing: run scripts/m4-revision-bench.sh"),
+        std::fs::read(&path)
+            .unwrap_or_else(|_| panic!("{rel} missing: run scripts/m4-revision-bench.sh")),
     );
     let hash = DnaWasmHashed::from_content(wasm.clone()).await.into_hash();
     let def = CoordinatorZomeDef::from(ZomeDef::Wasm(WasmZomeDef::new(
         hash,
         Some(vec!["site_builder_integrity".into()]),
     )));
-    dna.update_coordinators(vec![("site_builder_io".into(), def)], vec![wasm])
-        .await
-        .unwrap();
+    (zome.into(), def, wasm)
+}
+
+async fn dna() -> DnaFile {
+    let mut dna =
+        SweetDnaFile::from_bundle(&repo_root().join("dnas/site_builder/workdir/site_builder.dna"))
+            .await
+            .expect("run npm run build:happ");
+    let mut defs = Vec::new();
+    let mut wasms = Vec::new();
+    for (z, rel) in [
+        (
+            "site_builder_io",
+            "target/io-stats/wasm32-unknown-unknown/release/site_builder.wasm",
+        ),
+        (
+            "m3",
+            ".dev/m3-baseline-target/plain/wasm32-unknown-unknown/release/site_builder.wasm",
+        ),
+        (
+            "m3_io",
+            ".dev/m3-baseline-target/io/wasm32-unknown-unknown/release/site_builder.wasm",
+        ),
+    ] {
+        let (n, d, w) = coordinator(z, rel).await;
+        defs.push((n, d));
+        wasms.push(w);
+    }
+    dna.update_coordinators(defs, wasms).await.unwrap();
     dna
 }
 
@@ -194,61 +221,278 @@ struct Bench {
 }
 
 impl Bench {
-    fn app(&self) -> SweetZome {
-        self.cell.zome("site_builder")
-    }
-    fn io_zome(&self) -> SweetZome {
-        self.cell.zome("site_builder_io")
-    }
     async fn call<
         I: serde::Serialize + std::fmt::Debug,
         O: serde::de::DeserializeOwned + std::fmt::Debug,
     >(
         &self,
+        zome: &str,
         f: &str,
         i: I,
     ) -> (O, f64) {
         let t = Instant::now();
-        let o = self.conductor.call(&self.app(), f, i).await;
+        let o = self.conductor.call(&self.cell.zome(zome), f, i).await;
         (o, t.elapsed().as_secs_f64() * 1000.0)
     }
-    async fn measure(&self, m: Measure) -> IoStats {
-        let r: Measured = self.conductor.call(&self.io_zome(), "io_measure", m).await;
+    async fn measure(&self, io_zome: &str, m: Measure) -> IoStats {
+        let r: Measured = self
+            .conductor
+            .call(&self.cell.zome(io_zome), "io_measure", m)
+            .await;
         assert!(r.error.is_none(), "measured op failed: {:?}", r.error);
         r.stats
     }
-    async fn save(&mut self, s: &mut Site, label: &str) -> f64 {
+    fn save_input(&mut self, s: &Site, label: &str) -> SaveRevisionInput {
         self.n_ops += 1;
         let json = project(s.bytes, label, &s.images);
         self.payload += json.len() as u64;
-        let (o, ms): (SaveOutput, f64) = self
-            .call(
-                "save_revision",
-                SaveRevisionInput {
-                    site: s.hash.clone(),
-                    expected_parent: s.latest.clone(),
-                    name: "Bench".into(),
-                    project_json: json,
-                    assets: s.links.clone(),
-                    op_id: op(self.n_ops),
-                },
-            )
-            .await;
-        assert_eq!(o.status, SaveStatus::Created);
-        s.latest = Some(o.revision.revision);
-        ms
-    }
-    fn save_input(&mut self, s: &Site, label: &str) -> SaveRevisionInput {
-        self.n_ops += 1;
         SaveRevisionInput {
             site: s.hash.clone(),
             expected_parent: s.latest.clone(),
             name: "Bench".into(),
-            project_json: project(s.bytes, label, &s.images),
+            project_json: json,
             assets: s.links.clone(),
             op_id: op(self.n_ops),
         }
     }
+    async fn save(&mut self, zome: &str, s: &mut Site, label: &str) -> f64 {
+        let input = self.save_input(s, label);
+        let (o, ms): (SaveOutput, f64) = self.call(zome, "save_revision", input).await;
+        assert_eq!(o.status, SaveStatus::Created);
+        s.latest = Some(o.revision.revision);
+        ms
+    }
+}
+
+/// All measurements of one implementation at one checkpoint. Saves are real commits.
+async fn measure_impl(
+    b: &mut Bench,
+    sites: &mut [Site],
+    app: &str,
+    io_z: &str,
+    reps: usize,
+    total: &mut u32,
+) -> Value {
+    // Warm-up (not counted): the first call of a zome may compile/instantiate its WASM.
+    let _: (Vec<SiteSummary>, f64) = b.call(app, "list_sites", ()).await;
+    reset_peak();
+    let rss_before = status_kb("VmRSS:");
+    let mut t = serde_json::Map::new();
+    let (mut sv_a, mut sv_c) = (Vec::new(), Vec::new());
+    // The least recently edited website ("C"); with one website, A itself.
+    let last = sites.len() - 1;
+    for k in 0..5 {
+        sv_a.push(
+            b.save(app, &mut sites[0], &format!("{app}a{total}-{k}"))
+                .await,
+        );
+        sv_c.push(
+            b.save(app, &mut sites[last], &format!("{app}c{total}-{k}"))
+                .await,
+        );
+        *total += 2;
+    }
+    t.insert("save_A".into(), stats(sv_a));
+    t.insert("save_C_least_recent".into(), stats(sv_c));
+    let mut v = Vec::new();
+    for _ in 0..reps {
+        v.push(b.call::<_, Vec<SiteSummary>>(app, "list_sites", ()).await.1);
+    }
+    t.insert("list_sites".into(), stats(v));
+    // Opening a website in the editor also asks for its summary (name, latest, count).
+    let mut v = Vec::new();
+    for _ in 0..reps.min(5) {
+        let site = sites[0].hash.clone();
+        v.push(
+            b.call::<_, SiteSummary>(app, "get_site", SiteInput { site })
+                .await
+                .1,
+        );
+    }
+    t.insert("get_site_A".into(), stats(v));
+    for (name, i) in [("A", 0usize), ("C", sites.len() - 1)] {
+        let site = sites[i].hash.clone();
+        let mut v = Vec::new();
+        for _ in 0..reps {
+            v.push(
+                b.call::<_, RevisionContent>(
+                    app,
+                    "load_revision",
+                    LoadRevisionInput {
+                        site: site.clone(),
+                        revision: None,
+                    },
+                )
+                .await
+                .1,
+            );
+        }
+        t.insert(format!("load_latest_{name}"), stats(v));
+        let mut v = Vec::new();
+        for _ in 0..reps.min(5) {
+            v.push(
+                b.call::<_, Vec<RevisionMeta>>(
+                    app,
+                    "list_revisions",
+                    SiteInput { site: site.clone() },
+                )
+                .await
+                .1,
+            );
+        }
+        t.insert(format!("list_revisions_{name}"), stats(v));
+    }
+    let blob = sites[0].links[0].blob.clone();
+    let mut v = Vec::new();
+    for _ in 0..reps {
+        v.push(
+            b.call::<_, AssetData>(app, "get_asset", GetAssetInput { blob: blob.clone() })
+                .await
+                .1,
+        );
+    }
+    t.insert("get_asset".into(), stats(v));
+    // Opening website A: its latest revision + every image it uses.
+    let mut v = Vec::new();
+    for _ in 0..reps.min(5) {
+        let t0 = Instant::now();
+        let _: (RevisionContent, f64) = b
+            .call(
+                app,
+                "load_revision",
+                LoadRevisionInput {
+                    site: sites[0].hash.clone(),
+                    revision: None,
+                },
+            )
+            .await;
+        for l in sites[0].links.clone() {
+            let _: (AssetData, f64) = b
+                .call(app, "get_asset", GetAssetInput { blob: l.blob })
+                .await;
+        }
+        v.push(t0.elapsed().as_secs_f64() * 1000.0);
+    }
+    t.insert("open_A_with_images".into(), stats(v));
+    let mut v = Vec::new();
+    for k in 0..reps.min(5) {
+        let data = noise_png(223, 1 + (k as u64 % 4));
+        let sha: [u8; 32] = Sha256::digest(&data).into();
+        let (m, ms): (AssetMeta, f64) = b
+            .call(
+                app,
+                "put_asset",
+                PutAssetInput {
+                    mime: "image/png".into(),
+                    sha256: sha.to_vec(),
+                    data,
+                },
+            )
+            .await;
+        assert!(m.deduplicated);
+        v.push(ms);
+    }
+    t.insert("put_asset_duplicate".into(), stats(v));
+    let rss_peak = status_kb("VmHWM:");
+
+    // What each operation reads (instrumented twin, same chain).
+    let mut io_ = serde_json::Map::new();
+    io_.insert(
+        "list_sites".into(),
+        io(&b.measure(io_z, Measure::ListSites).await),
+    );
+    io_.insert(
+        "get_site_A".into(),
+        io(&b
+            .measure(
+                io_z,
+                Measure::GetSite(SiteInput {
+                    site: sites[0].hash.clone(),
+                }),
+            )
+            .await),
+    );
+    for (name, i) in [("A", 0usize), ("C", sites.len() - 1)] {
+        let site = sites[i].hash.clone();
+        io_.insert(
+            format!("load_latest_{name}"),
+            io(&b
+                .measure(
+                    io_z,
+                    Measure::LoadRevision(LoadRevisionInput {
+                        site: site.clone(),
+                        revision: None,
+                    }),
+                )
+                .await),
+        );
+        io_.insert(
+            format!("list_revisions_{name}"),
+            io(&b
+                .measure(io_z, Measure::ListRevisions(SiteInput { site }))
+                .await),
+        );
+    }
+    io_.insert(
+        "get_asset".into(),
+        io(&b
+            .measure(
+                io_z,
+                Measure::GetAsset(GetAssetInput {
+                    blob: sites[0].links[0].blob.clone(),
+                }),
+            )
+            .await),
+    );
+    for (name, i) in [("save_A", 0usize), ("save_C_least_recent", sites.len() - 1)] {
+        let input = b.save_input(&sites[i], &format!("io{io_z}{total}"));
+        let r: Measured = b
+            .conductor
+            .call(&b.cell.zome(io_z), "io_measure", Measure::Save(input))
+            .await;
+        assert!(r.error.is_none(), "{:?}", r.error);
+        io_.insert(name.into(), io(&r.stats));
+        let s: SiteSummary = b
+            .conductor
+            .call(
+                &b.cell.zome("site_builder"),
+                "get_site",
+                SiteInput {
+                    site: sites[i].hash.clone(),
+                },
+            )
+            .await;
+        sites[i].latest = s.latest_revision;
+        *total += 1;
+    }
+    let data = noise_png(223, 1);
+    let sha: [u8; 32] = Sha256::digest(&data).into();
+    io_.insert(
+        "put_asset_duplicate".into(),
+        io(&b
+            .measure(
+                io_z,
+                Measure::PutAsset(PutAssetInput {
+                    mime: "image/png".into(),
+                    sha256: sha.to_vec(),
+                    data,
+                }),
+            )
+            .await),
+    );
+    if io_z == "site_builder_io" && std::env::var("BENCH_EXPECT_TARGETED").as_deref() == Ok("1") {
+        for (op, st) in &io_ {
+            assert_eq!(
+                st["queries_with_entries"], 0,
+                "{op}: a query loaded entries"
+            );
+            assert_eq!(
+                st["host_entries_loaded"], 0,
+                "{op}: the host loaded whole-chain entries"
+            );
+        }
+    }
+    json!({"latency_ms": t, "io": io_, "memory_kb": {"rss_before": rss_before, "peak_during_measured_ops": rss_peak}})
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -259,6 +503,11 @@ async fn revision_history_benchmark() {
         .unwrap_or_else(|_| "1,10,40,100,500,1000".into())
         .split(',')
         .map(|x| x.parse().unwrap())
+        .collect();
+    let impls: Vec<String> = std::env::var("BENCH_IMPLS")
+        .unwrap_or_else(|_| "m4,m3".into())
+        .split(',')
+        .map(String::from)
         .collect();
     let out_path = std::env::var("BENCH_OUT")
         .map(PathBuf::from)
@@ -278,9 +527,15 @@ async fn revision_history_benchmark() {
     // Three websites; images: A 4 x ~150 KB, B 2 x ~150 KB, C 1 x ~150 KB.
     let mut sites: Vec<Site> = Vec::new();
     let mut seed = 1u64;
+    let n_sites: usize = std::env::var("BENCH_SITES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(3)
+        .clamp(1, 3);
     for (i, (n_img, bytes)) in [(4usize, 40_000usize), (2, 15_000), (1, 5_000)]
         .into_iter()
         .enumerate()
+        .take(n_sites)
     {
         let mut images = Vec::new();
         let mut links = Vec::new();
@@ -291,6 +546,7 @@ async fn revision_history_benchmark() {
             let sha: [u8; 32] = Sha256::digest(&data).into();
             let (m, _): (AssetMeta, f64) = b
                 .call(
+                    "site_builder",
                     "put_asset",
                     PutAssetInput {
                         mime: "image/png".into(),
@@ -305,15 +561,13 @@ async fn revision_history_benchmark() {
                 blob: m.blob,
             });
         }
-        let mut order: Vec<usize> = (0..links.len()).collect();
-        order.sort_by_key(|&j| links[j].sha256);
-        let links = order.iter().map(|&j| links[j].clone()).collect();
-        let site_id = format!("00000000-0000-4000-8000-00000000000{i}");
+        links.sort_by_key(|l| l.sha256);
         let (out, _): (CreateSiteOutput, f64) = b
             .call(
+                "site_builder",
                 "create_site",
                 CreateSiteInput {
-                    site_id,
+                    site_id: format!("00000000-0000-4000-8000-00000000000{i}"),
                     name: format!("Site {i}"),
                     first: None,
                 },
@@ -330,256 +584,47 @@ async fn revision_history_benchmark() {
 
     let mut results: Vec<Value> = Vec::new();
     let mut total: u32 = 0;
-    let mut a_saves: Vec<f64> = Vec::new();
     let started = Instant::now();
     for &cp in &checkpoints {
-        while total < cp {
+        while total < cp || sites.iter().any(|s| s.latest.is_none()) {
             total += 1;
             // Pattern: C on the first save and every 100th; B every 10th; otherwise A.
-            if total == 1 || total % 100 == 0 {
-                b.save(&mut sites[2], &format!("c{total}")).await;
-            } else if total % 10 == 0 {
-                b.save(&mut sites[1], &format!("b{total}")).await;
+            let n = sites.len();
+            let i = if n == 1 {
+                0
+            } else if total == 1 || total % 100 == 0 {
+                n - 1
+            } else if total % 10 == 0 || sites[1].latest.is_none() {
+                1
             } else {
-                let ms = b.save(&mut sites[0], &format!("a{total}")).await;
-                a_saves.push(ms);
-            }
+                0
+            };
+            let s = &mut sites[i];
+            b.save("site_builder", s, &format!("w{total}")).await;
         }
-        if sites[0].latest.is_none() {
-            let ms = b.save(&mut sites[0], "a-first").await;
-            a_saves.push(ms);
-            total += 1;
-        }
-        if sites[1].latest.is_none() {
-            b.save(&mut sites[1], "b-first").await;
-            total += 1;
-        }
-        let revisions_on_chain = total;
+        let at_start = total;
         eprintln!(
-            "[{label}] checkpoint {revisions_on_chain} revisions ({:.0} s)",
+            "[{label}] checkpoint {at_start} revisions ({:.0} s)",
             started.elapsed().as_secs_f64()
         );
-
-        // ---- latency (shipped coordinator) ----
-        reset_peak();
-        let rss_before = status_kb("VmRSS:");
-        let mut t = serde_json::Map::new();
-        let recent: Vec<f64> = a_saves.iter().rev().take(20).cloned().collect();
-        t.insert("save_recent_A".into(), stats(recent));
-        // 5 measured saves each of the most- and least-recently edited websites.
-        let mut sv_a = Vec::new();
-        let mut sv_c = Vec::new();
-        for k in 0..5 {
-            sv_a.push(b.save(&mut sites[0], &format!("ma{total}-{k}")).await);
-            sv_c.push(b.save(&mut sites[2], &format!("mc{total}-{k}")).await);
-            total += 2;
-        }
-        t.insert("save_A".into(), stats(sv_a));
-        t.insert("save_C_least_recent".into(), stats(sv_c));
-        let reps = 10;
-        let mut v = Vec::new();
-        for _ in 0..reps {
-            v.push(b.call::<_, Vec<SiteSummary>>("list_sites", ()).await.1);
-        }
-        t.insert("list_sites".into(), stats(v));
-        for (name, s) in [("A", 0usize), ("C", 2usize)] {
-            let mut v = Vec::new();
-            let s = &sites[s];
-            for _ in 0..reps {
-                v.push(
-                    b.call::<_, RevisionContent>(
-                        "load_revision",
-                        LoadRevisionInput {
-                            site: s.hash.clone(),
-                            revision: None,
-                        },
-                    )
-                    .await
-                    .1,
-                );
-            }
-            t.insert(format!("load_latest_{name}"), stats(v));
-            let mut v = Vec::new();
-            for _ in 0..5 {
-                v.push(
-                    b.call::<_, Vec<RevisionMeta>>(
-                        "list_revisions",
-                        SiteInput {
-                            site: s.hash.clone(),
-                        },
-                    )
-                    .await
-                    .1,
-                );
-            }
-            t.insert(format!("list_revisions_{name}"), stats(v));
-        }
-        let mut v = Vec::new();
-        for _ in 0..reps {
-            v.push(
-                b.call::<_, AssetData>(
-                    "get_asset",
-                    GetAssetInput {
-                        blob: sites[0].links[0].blob.clone(),
-                    },
-                )
-                .await
-                .1,
+        let mut per = serde_json::Map::new();
+        for imp in &impls {
+            let (app_z, io_z, reps) = if imp == "m4" {
+                ("site_builder", "site_builder_io", 10)
+            } else {
+                ("m3", "m3_io", 5)
+            };
+            let r = measure_impl(&mut b, &mut sites, app_z, io_z, reps, &mut total).await;
+            eprintln!(
+                "[{label}]   {imp}: save_A p50 {} ms, list_sites p50 {} ms",
+                r["latency_ms"]["save_A"]["p50"], r["latency_ms"]["list_sites"]["p50"]
             );
-        }
-        t.insert("get_asset".into(), stats(v));
-        // Opening website A: latest revision + every image it uses.
-        let mut v = Vec::new();
-        for _ in 0..5 {
-            let t0 = Instant::now();
-            let _: RevisionContent = b
-                .conductor
-                .call(
-                    &b.app(),
-                    "load_revision",
-                    LoadRevisionInput {
-                        site: sites[0].hash.clone(),
-                        revision: None,
-                    },
-                )
-                .await;
-            for l in &sites[0].links {
-                let _: AssetData = b
-                    .conductor
-                    .call(
-                        &b.app(),
-                        "get_asset",
-                        GetAssetInput {
-                            blob: l.blob.clone(),
-                        },
-                    )
-                    .await;
-            }
-            v.push(t0.elapsed().as_secs_f64() * 1000.0);
-        }
-        t.insert("open_A_with_images".into(), stats(v));
-        let mut v = Vec::new();
-        for k in 0..5 {
-            let data = noise_png(223, 1 + (k % 4));
-            let sha: [u8; 32] = Sha256::digest(&data).into();
-            let (m, ms): (AssetMeta, f64) = b
-                .call(
-                    "put_asset",
-                    PutAssetInput {
-                        mime: "image/png".into(),
-                        sha256: sha.to_vec(),
-                        data,
-                    },
-                )
-                .await;
-            assert!(m.deduplicated);
-            v.push(ms);
-        }
-        t.insert("put_asset_duplicate".into(), stats(v));
-        let rss_peak = status_kb("VmHWM:");
-
-        // ---- what each operation reads (instrumented copy, same chain) ----
-        let mut io_ = serde_json::Map::new();
-        io_.insert(
-            "list_sites".into(),
-            io(&b.measure(Measure::ListSites).await),
-        );
-        io_.insert(
-            "load_latest_A".into(),
-            io(&b
-                .measure(Measure::LoadRevision(LoadRevisionInput {
-                    site: sites[0].hash.clone(),
-                    revision: None,
-                }))
-                .await),
-        );
-        io_.insert(
-            "load_latest_C".into(),
-            io(&b
-                .measure(Measure::LoadRevision(LoadRevisionInput {
-                    site: sites[2].hash.clone(),
-                    revision: None,
-                }))
-                .await),
-        );
-        io_.insert(
-            "list_revisions_A".into(),
-            io(&b
-                .measure(Measure::ListRevisions(SiteInput {
-                    site: sites[0].hash.clone(),
-                }))
-                .await),
-        );
-        io_.insert(
-            "list_revisions_C".into(),
-            io(&b
-                .measure(Measure::ListRevisions(SiteInput {
-                    site: sites[2].hash.clone(),
-                }))
-                .await),
-        );
-        io_.insert(
-            "get_asset".into(),
-            io(&b
-                .measure(Measure::GetAsset(GetAssetInput {
-                    blob: sites[0].links[0].blob.clone(),
-                }))
-                .await),
-        );
-        for (name, which) in [("save_A", 0), ("save_C_least_recent", 2)] {
-            let s: &mut Site = &mut sites[which];
-            let input = b.save_input(s, &format!("io{total}"));
-            let r: Measured = b
-                .conductor
-                .call(&b.io_zome(), "io_measure", Measure::Save(input))
-                .await;
-            assert!(r.error.is_none(), "{:?}", r.error);
-            io_.insert(name.into(), io(&r.stats));
-            // Learn the new latest revision.
-            let summary: SiteSummary = b
-                .conductor
-                .call(
-                    &b.app(),
-                    "get_site",
-                    SiteInput {
-                        site: s.hash.clone(),
-                    },
-                )
-                .await;
-            s.latest = summary.latest_revision;
-            total += 1;
-        }
-        let data = noise_png(223, 1);
-        let sha: [u8; 32] = Sha256::digest(&data).into();
-        io_.insert(
-            "put_asset_duplicate".into(),
-            io(&b
-                .measure(Measure::PutAsset(PutAssetInput {
-                    mime: "image/png".into(),
-                    sha256: sha.to_vec(),
-                    data,
-                }))
-                .await),
-        );
-
-        if std::env::var("BENCH_EXPECT_TARGETED").as_deref() == Ok("1") {
-            for (op, st) in &io_ {
-                assert_eq!(
-                    st["queries_with_entries"], 0,
-                    "{op}: a query loaded entries"
-                );
-                assert_eq!(
-                    st["host_entries_loaded"], 0,
-                    "{op}: the host loaded whole-chain entries"
-                );
-            }
+            per.insert(imp.clone(), r);
         }
         results.push(json!({
-            "revisions_on_chain_at_start": revisions_on_chain,
+            "revisions_on_chain_at_start": at_start,
             "revisions_on_chain_after": total,
-            "latency_ms": t,
-            "io": io_,
-            "memory_kb": {"rss_before": rss_before, "peak_during_measured_ops": rss_peak, "rss_after": status_kb("VmRSS:")},
+            "implementations": per,
             "storage": {"db_bytes": dir_bytes(b.conductor.db_path()) - db0, "payload_bytes": b.payload},
             "elapsed_s": started.elapsed().as_secs_f64().round(),
         }));
@@ -591,16 +636,18 @@ async fn revision_history_benchmark() {
         .unwrap();
     }
 
-    // Restart: everything still there.
+    // Restart: everything still there, through both implementations.
     b.conductor.shutdown().await;
     b.conductor.startup().await;
-    let t0 = Instant::now();
-    let sitesl: Vec<SiteSummary> = b.conductor.call(&b.app(), "list_sites", ()).await;
-    eprintln!(
-        "[{label}] after restart: {} sites listed in {:.0} ms; total {} revisions",
-        sitesl.len(),
-        t0.elapsed().as_secs_f64() * 1000.0,
-        sitesl.iter().map(|s| s.revision_count).sum::<u32>()
-    );
-    assert_eq!(sitesl.iter().map(|s| s.revision_count).sum::<u32>(), total);
+    for z in ["site_builder", "m3"] {
+        let t0 = Instant::now();
+        let sitesl: Vec<SiteSummary> = b.conductor.call(&b.cell.zome(z), "list_sites", ()).await;
+        let n: u32 = sitesl.iter().map(|s| s.revision_count).sum();
+        eprintln!(
+            "[{label}] after restart ({z}): {} sites, {n} revisions, listed in {:.0} ms",
+            sitesl.len(),
+            t0.elapsed().as_secs_f64() * 1000.0
+        );
+        assert_eq!(n, total, "{z} must see every revision");
+    }
 }

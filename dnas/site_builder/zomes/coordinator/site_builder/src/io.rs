@@ -82,6 +82,7 @@ pub fn count_get(record: Option<&Record>) {
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub enum Measure {
     ListSites,
+    GetSite(SiteInput),
     ListRevisions(SiteInput),
     LoadRevision(LoadRevisionInput),
     Save(SaveRevisionInput),
@@ -103,6 +104,7 @@ pub fn io_measure(m: Measure) -> ExternResult<Measured> {
     STATS.with(|s| *s.borrow_mut() = IoStats::default());
     let r: Result<(), WasmError> = match m {
         Measure::ListSites => crate::drafts::list_sites(()).map(|_| ()),
+        Measure::GetSite(i) => crate::drafts::get_site(i).map(|_| ()),
         Measure::ListRevisions(i) => crate::drafts::list_revisions(i).map(|_| ()),
         Measure::LoadRevision(i) => crate::drafts::load_revision(i).map(|_| ()),
         Measure::Save(i) => crate::drafts::save_revision(i).map(|_| ()),

@@ -42,18 +42,24 @@ interface Initial {
   workspaceId: string | null;
 }
 
-/** Load a saved revision plus its images (shared by open, reload and restore). */
+/**
+ * Load a saved revision plus its images (shared by open, reload and restore).
+ * The latest revision is read directly (fast: ADR 0013). The website summary,
+ * whose revision count costs a read of the whole history, is only needed when
+ * nothing has been saved yet. (`siteId` matters only before the first save.)
+ */
 async function loadSaved(id: ProjectId): Promise<{ ok: true; initial: Initial } | { ok: false; error: AppError }> {
-  const summary = await repo.get(id);
-  if (!summary.ok) return summary;
-  const s = summary.value;
-  if (s.latestRevision === null) {
+  const rev = await repo.loadRevision(id, null);
+  if (!rev.ok) {
+    if (rev.error.code !== "NOT_FOUND") return rev;
+    const summary = await repo.get(id);
+    if (!summary.ok) return summary;
+    const s = summary.value;
+    if (s.latestRevision !== null) return { ok: false, error: appError("INTERNAL") };
     const empty = validateProject({ assets: [], styles: [], pages: [{ frames: [{ component: { type: "wrapper", components: [] } }], type: "main" }], symbols: [], dataSources: [] });
     if (!empty.ok) return { ok: false, error: appError("INTERNAL") };
     return { ok: true, initial: { name: s.name, project: empty.project, baseline: { projectId: id, siteId: s.siteId, revision: null, key: "", savedAt: null }, assets: [], missingAssets: 0, workspaceId: null } };
   }
-  const rev = await repo.loadRevision(id, null);
-  if (!rev.ok) return rev;
   const assets: Initial["assets"] = [];
   let missing = 0;
   for (const ref of rev.value.assets) {
@@ -67,7 +73,8 @@ async function loadSaved(id: ProjectId): Promise<{ ok: true; initial: Initial } 
     initial: {
       name: meta.name,
       project,
-      baseline: { projectId: id, siteId: s.siteId, revision: meta.id, key: contentKey(meta.name, project, rev.value.assets), savedAt: meta.savedAt },
+      // siteId is used only before a website's first save; this one is saved.
+      baseline: { projectId: id, siteId: "", revision: meta.id, key: contentKey(meta.name, project, rev.value.assets), savedAt: meta.savedAt },
       assets,
       missingAssets: missing,
       workspaceId: null,
