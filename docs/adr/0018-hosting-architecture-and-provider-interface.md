@@ -41,7 +41,7 @@ Scale: ● good, ◐ partial, ○ poor or unavailable.
 | Available now | ● | ○ not offered | ● locally; ◐ on Holo (needs Holo access) | ◐ gateway exists; content DNA would be new |
 | Fits the OpenWeb export unchanged | ● | ◐ SquashFS wrapper possible | ● | ○ files become entries |
 | Deployment complexity | low | unknown | low to medium | high |
-| Resources | tiny (Caddy ~20–40 MB RSS) | unknown | tiny + container runtime | a conductor per gateway; every validating authority stores every file |
+| Resources | small (measured: Caddy host process ≈ 50 MB RSS; static-host container ≈ 11–12 MiB cgroup memory) | unknown | tiny + container runtime | a conductor per gateway; every validating authority stores every file |
 | Delivery performance | static file speed | unknown | static file speed | a zome call per request |
 | Browser / search engine | ● plain HTTP(S) | ● presumably | ● | ◐ gateway URLs |
 | Security | small surface (no admin API, read-only content) | unknown | same as A, plus container isolation | gateway and admin credentials in the request path |
