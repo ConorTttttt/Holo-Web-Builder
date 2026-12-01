@@ -119,6 +119,8 @@ struct StoredRevision {
     /// The action (metadata only; content is in `rev`).
     record: Record,
     rev: DraftRevision,
+    /// Size of the project JSON (kept when `rev.project_json` is dropped by `stored_light`).
+    project_bytes: u32,
 }
 
 fn meta(s: &StoredRevision) -> RevisionMeta {
@@ -130,16 +132,27 @@ fn meta(s: &StoredRevision) -> RevisionMeta {
         name: s.rev.name.clone(),
         saved_at: s.record.action().timestamp(),
         chain_seq: s.record.action().action_seq(),
-        project_bytes: s.rev.project_json.len() as u32,
+        project_bytes: s.project_bytes,
         asset_count: s.rev.assets.len() as u32,
     }
 }
 
 fn stored(own: &Own, a: &Record) -> ExternResult<StoredRevision> {
+    let rev: DraftRevision = own.fetch(a)?;
     Ok(StoredRevision {
         record: a.clone(),
-        rev: own.fetch(a)?,
+        project_bytes: rev.project_json.len() as u32,
+        rev,
     })
+}
+
+/// As `stored`, but the project JSON is dropped right after it is measured:
+/// listings need only metadata, and keeping every revision's JSON in memory
+/// made long histories disproportionately slow (ADR 0013).
+fn stored_light(own: &Own, a: &Record) -> ExternResult<StoredRevision> {
+    let mut s = stored(own, a)?;
+    s.rev.project_json = String::new();
+    Ok(s)
 }
 
 /// Every revision of `site`, oldest first. Exact: each revision committed after
@@ -152,7 +165,7 @@ fn site_revisions(own: &Own, site_action: &Record) -> ExternResult<Vec<StoredRev
     let mut out = Vec::new();
     for a in own.of_type(UnitEntryTypes::DraftRevision)? {
         if a.action().action_seq() > since {
-            let s = stored(own, a)?;
+            let s = stored_light(own, a)?;
             if &s.rev.site == site {
                 out.push(s);
             }
@@ -346,7 +359,11 @@ fn commit_revision(own: &Own, site_action: &Record, n: NewRevision) -> ExternRes
     let record = scratch_action(&hash, UnitEntryTypes::DraftRevision)?;
     Ok(SaveOutput {
         status: SaveStatus::Created,
-        revision: meta(&StoredRevision { record, rev }),
+        revision: meta(&StoredRevision {
+            record,
+            project_bytes: rev.project_json.len() as u32,
+            rev,
+        }),
     })
 }
 
@@ -426,7 +443,7 @@ pub fn list_sites() -> ExternResult<Vec<SiteSummary>> {
     // to is only in its content.
     let mut revisions = Vec::new();
     for a in own.of_type(UnitEntryTypes::DraftRevision)? {
-        revisions.push(stored(&own, a)?);
+        revisions.push(stored_light(&own, a)?);
     }
     let mut by_site: BTreeMap<ActionHash, Vec<&StoredRevision>> = BTreeMap::new();
     for r in &revisions {
@@ -473,7 +490,11 @@ pub fn load_revision(input: LoadRevisionInput) -> ExternResult<RevisionContent> 
     let found = match &input.revision {
         Some(h) => own
             .get::<DraftRevision>(UnitEntryTypes::DraftRevision, h)?
-            .map(|(record, rev)| StoredRevision { record, rev })
+            .map(|(record, rev)| StoredRevision {
+                record,
+                project_bytes: rev.project_json.len() as u32,
+                rev,
+            })
             .filter(|s| s.rev.site == input.site),
         None => latest_of(&own, &record)?,
     };
