@@ -1,0 +1,23 @@
+/* Base styles (OpenWeb Studio components) */
+html, body { background: #ffffff; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2328; line-height: 1.5; margin: 0; min-height: 100%; }
+.ow-section { display: block; padding: 48px 24px; min-height: 80px; }
+.ow-container { max-width: 960px; margin: 0 auto; padding: 16px; min-height: 48px; }
+.ow-heading { margin: 0 0 16px; line-height: 1.2; }
+.ow-paragraph { margin: 0 0 16px; }
+.ow-button { display: inline-block; padding: 10px 20px; border-radius: 6px; background: #0f5f63; color: #ffffff; text-decoration: none; font-weight: 600; margin: 0 0 16px; }
+.ow-columns { display: flex; gap: 24px; min-height: 48px; }
+.ow-column { flex: 1 1 0; min-width: 0; min-height: 48px; }
+.ow-spacer { height: 32px; }
+.ow-divider { border: 0; border-top: 1px solid #d0d7de; margin: 24px 0; }
+.ow-image { display: block; max-width: 100%; height: auto; object-fit: contain; margin: 0 0 16px; }
+@media (max-width: 640px) {
+  .ow-columns { flex-direction: column; }
+  .ow-column { flex: 0 0 auto; }
+  .ow-section { padding: 32px 16px; }
+}
+
+/* This website */
+#hero-title { color: #0f5f63; font-size: 40px; }
+#hero { background-color: #f4f1ea; padding-top: 64px; }
+#cta { border-radius: 999px; }

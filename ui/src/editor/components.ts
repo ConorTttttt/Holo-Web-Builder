@@ -7,6 +7,7 @@
  */
 import type { Component, Editor } from "grapesjs";
 import { ALLOWED_CHILDREN, INLINE_TAGS, LABELS, TAGS, TEXT_TYPES, isContainerType, type OwType } from "../project/schema";
+import { siteBaseCss } from "../project/site-styles";
 
 export const OW_TYPES = Object.keys(TAGS) as OwType[];
 
@@ -67,20 +68,14 @@ export function blockDefinition(type: OwType): Record<string, unknown> {
   }
 }
 
-/** Base appearance of each type in the canvas (not part of project data). */
-export const CANVAS_CSS = `
-html, body { background: #ffffff; }
-body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2328; line-height: 1.5; margin: 0; min-height: 100%; }
-[data-ow="section"] { display: block; padding: 48px 24px; min-height: 80px; }
-[data-ow="container"] { max-width: 960px; margin: 0 auto; padding: 16px; min-height: 48px; }
-[data-ow="heading"] { margin: 0 0 16px; line-height: 1.2; }
-[data-ow="paragraph"] { margin: 0 0 16px; }
-[data-ow="image"] { display: flex; align-items: center; justify-content: center; min-height: 160px; background: #e8ecef; border-radius: 8px; color: #5b636b; font-size: 14px; margin: 0 0 16px; }
-[data-ow="image"]::after { content: attr(aria-label); }
-[data-ow="image"][data-asset] { background-color: #e8ecef; }
-[data-ow="button"] { display: inline-block; padding: 10px 20px; border-radius: 6px; background: #0f5f63; color: #ffffff; text-decoration: none; font-weight: 600; margin: 0 0 16px; }
-[data-ow="columns"] { display: flex; gap: 24px; min-height: 48px; }
-[data-ow="column"] { flex: 1 1 0; min-width: 0; min-height: 48px; }
-[data-ow="spacer"] { height: 32px; }
-[data-ow="divider"] { border: 0; border-top: 1px solid #d0d7de; margin: 24px 0; }
-`;
+/**
+ * Base appearance of each type in the canvas (not part of project data). The
+ * shared rules come from project/site-styles.ts, which the static exporter uses
+ * too; only the image placeholder look is canvas-specific (placeholders are not
+ * exported).
+ */
+export const CANVAS_CSS = siteBaseCss((k) => `[data-ow="${k}"]`, [
+  '[data-ow="image"] { display: flex; align-items: center; justify-content: center; min-height: 160px; background: #e8ecef; border-radius: 8px; color: #5b636b; font-size: 14px; margin: 0 0 16px; }',
+  '[data-ow="image"]::after { content: attr(aria-label); }',
+  '[data-ow="image"][data-asset] { background-color: #e8ecef; }',
+]);
