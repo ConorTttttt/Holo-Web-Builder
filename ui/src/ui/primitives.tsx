@@ -135,7 +135,16 @@ export function Dialog({ open, title, onClose, wide, full, children, footer }: {
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} className={`ow-dialog${wide === true ? " ow-dialog--wide" : ""}${full === true ? " ow-dialog--full" : ""}`} aria-labelledby={titleId} onClose={onClose} onCancel={onClose}>
+    <dialog
+      ref={ref}
+      className={`ow-dialog${wide === true ? " ow-dialog--wide" : ""}${full === true ? " ow-dialog--full" : ""}`}
+      aria-labelledby={titleId}
+      // Only the dialog's OWN close/cancel (Escape) closes it. An <input type="file"> fires a
+      // bubbling "cancel" event when its picker is dismissed or the same file is chosen
+      // again; that must not close the dialog (M5 finding; affected Import and Verify).
+      onClose={(e) => e.target === e.currentTarget && onClose()}
+      onCancel={(e) => e.target === e.currentTarget && onClose()}
+    >
       {open ? (
         <>
           <div className="ow-dialog__header">
