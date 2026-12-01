@@ -13,13 +13,16 @@ export BENCH_LABEL="$label" BENCH_CHECKPOINTS="${2:-1,10,40,100,500,1000}" BENCH
 mkdir -p .dev/logs/m4
 npm run build:happ >/dev/null
 npm run build:zomes -- -p site_builder --features io-stats --target-dir target/io-stats >/dev/null 2>&1
-# The unmodified M3 coordinator (and its instrumented twin) for side-by-side measurement.
-if [ ! -f .dev/m3-baseline-target/plain/wasm32-unknown-unknown/release/site_builder.wasm ]; then
-  git worktree add -f .dev/m3-baseline m3-private-persistence >/dev/null 2>&1 || true
-  (cd .dev/m3-baseline && git checkout -q -- . && bash scripts/build-zomes.sh -p site_builder --target-dir "$PWD/../m3-baseline-target/plain" >/dev/null 2>&1 \
-    && cp ../../dnas/site_builder/zomes/coordinator/site_builder/src/io.rs dnas/site_builder/zomes/coordinator/site_builder/src/io.rs \
-    && git apply ../../scripts/m4-baseline-instrumentation.patch && bash scripts/build-zomes.sh -p site_builder --features io-stats --target-dir "$PWD/../m3-baseline-target/io" >/dev/null 2>&1)
-fi
+# The unmodified M3 coordinator (built once) and its instrumented twin (rebuilt every
+# run from the current io.rs, so both twins accept the same measurements).
+[ -d .dev/m3-baseline ] || git worktree add -f .dev/m3-baseline m3-private-persistence >/dev/null
+( cd .dev/m3-baseline && git checkout -q -- . \
+  && { [ -f ../m3-baseline-target/plain/wasm32-unknown-unknown/release/site_builder.wasm ] \
+       || bash scripts/build-zomes.sh -p site_builder --target-dir "$PWD/../m3-baseline-target/plain" >/dev/null 2>&1; } \
+  && cp ../../dnas/site_builder/zomes/coordinator/site_builder/src/io.rs dnas/site_builder/zomes/coordinator/site_builder/src/io.rs \
+  && git apply ../../scripts/m4-baseline-instrumentation.patch \
+  && bash scripts/build-zomes.sh -p site_builder --features io-stats --target-dir "$PWD/../m3-baseline-target/io" >/dev/null 2>&1 \
+  && git checkout -q -- . )
 /usr/bin/time -v -o ".dev/logs/m4/bench-$label.time" \
   cargo test --release -p site_builder --features io-stats --test revision_bench -- --ignored --nocapture --test-threads=1 \
   > ".dev/logs/m4/bench-$label.log" 2>&1
