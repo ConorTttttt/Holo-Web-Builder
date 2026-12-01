@@ -9,6 +9,7 @@ import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createWriteStream, mkdirSync, writeFileSync } from "node:fs";
 import { createServer, connect as tcpConnect } from "node:net";
+import { networkInterfaces } from "node:os";
 import path from "node:path";
 
 export const LOOPBACK = "127.0.0.1";
@@ -39,18 +40,18 @@ export function freePort(): Promise<number> {
   });
 }
 
-export async function waitForTcp(port: number, timeoutMs: number): Promise<void> {
+export async function waitForTcp(port: number, timeoutMs: number, host: string = LOOPBACK): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const ok = await new Promise<boolean>((resolve) => {
-      const sock = tcpConnect({ host: LOOPBACK, port }, () => {
+      const sock = tcpConnect({ host, port }, () => {
         sock.destroy();
         resolve(true);
       });
       sock.on("error", () => resolve(false));
     });
     if (ok) return;
-    if (Date.now() > deadline) throw new Error(`timed out waiting for 127.0.0.1:${port}`);
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${host}:${port}`);
     await new Promise((r) => setTimeout(r, 100));
   }
 }
@@ -174,6 +175,23 @@ export interface ConductorConfigInput {
   /** Project-owned, loopback-only bootstrap + relay server. */
   bootstrapUrl: string;
   relayUrl: string;
+  /**
+   * Milestone 6 virtual hosting lab ONLY: also accept a bootstrap/relay bound to a Docker
+   * lab-bridge gateway on THIS machine (isLabBridgeAddress), so an isolated container
+   * (docker --internal network, no route out) can join. Never a public address.
+   */
+  allowLabBridge?: boolean;
+}
+
+/**
+ * A private 172.16.0.0/12 address assigned to a local Docker user bridge (`br-*`) on this
+ * machine. Such a bridge is host-local: containers on an --internal network reach it,
+ * nothing outside this machine does (docs/hosting/virtual-hosting-laboratory.md §3).
+ */
+export function isLabBridgeAddress(host: string): boolean {
+  const m = /^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
+  if (m === null || Number(m[1]) < 16 || Number(m[1]) > 31) return false;
+  return Object.entries(networkInterfaces()).some(([name, addrs]) => name.startsWith("br-") && (addrs ?? []).some((a) => a.family === "IPv4" && a.address === host));
 }
 
 /**
@@ -188,8 +206,9 @@ function isLoopbackUrl(u: string): boolean {
 }
 
 export function writeConductorConfig(input: ConductorConfigInput): ConductorPaths {
+  const lab = (u: string): boolean => input.allowLabBridge === true && isLabBridgeAddress(new URL(u).hostname);
   for (const u of [input.bootstrapUrl, input.relayUrl]) {
-    if (!isLoopbackUrl(u)) throw new Error("dev runtime only supports loopback bootstrap/relay URLs");
+    if (!isLoopbackUrl(u) && !lab(u)) throw new Error("dev runtime only supports loopback bootstrap/relay URLs");
   }
   const root = path.resolve(input.dir);
   // Lair listens on a Unix socket at <lair_root>/socket. Linux limits socket
@@ -229,7 +248,8 @@ export function writeConductorConfig(input: ConductorConfigInput): ConductorPath
       // Plaintext relay is allowed ONLY because the relay is a project-owned
       // process bound to 127.0.0.1. Never enable this for non-loopback relays.
       // relay_url must always be set: without it iroh falls back to public n0 relays.
-      advanced: isLoopbackUrl(input.relayUrl) ? { irohTransport: { relayAllowPlainText: true } } : null,
+      // The lab bridge is equally host-local (isLabBridgeAddress).
+      advanced: isLoopbackUrl(input.relayUrl) || lab(input.relayUrl) ? { irohTransport: { relayAllowPlainText: true } } : null,
     },
     db_sync_level: "Normal",
     tuning_params: null,
@@ -259,11 +279,14 @@ export function startBootstrap(
   dir: string,
   port: number,
   quicPort: number,
+  /** Loopback (default), or a Docker lab-bridge gateway for the M6 hosting lab. */
+  host: string = LOOPBACK,
 ): ManagedProcess {
+  if (host !== LOOPBACK && !isLabBridgeAddress(host)) throw new Error("bootstrap must bind loopback or a local lab bridge");
   return spawnManaged(
     "kitsune2-bootstrap-srv",
     "kitsune2-bootstrap-srv",
-    ["--listen", `${LOOPBACK}:${port}`, "--quic-bind-addr", `${LOOPBACK}:${quicPort}`],
+    ["--listen", `${host}:${port}`, "--quic-bind-addr", `${host}:${quicPort}`],
     path.join(dir, "bootstrap.log"),
   );
 }

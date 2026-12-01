@@ -28,7 +28,7 @@ import {
   type LauncherStatus,
   type SessionResponse,
 } from "../../shared/launcher-api.ts";
-import { dnaHashOf, onShutdown } from "../lib/dev-runtime.ts";
+import { dnaHashOf, isLabBridgeAddress, onShutdown } from "../lib/dev-runtime.ts";
 import { admit, bearerToken, launcherOrigin, resolveStatic } from "./http-guard.ts";
 import { ALLOWED_FUNCTIONS, DnaMismatchError, HolochainRuntime } from "./holochain-runtime.ts";
 import { httpStatusFor, isPersistencePath, PERSISTENCE_HANDLERS } from "./persistence.ts";
@@ -75,7 +75,7 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
  * `--bootstrap-url` uses a project-owned loopback bootstrap shared by several launchers.
  * Public bootstrap/relay services are refused.
  */
-function parsePublishing(argv: string[]): { mode: "enabled" | "disabled"; testNetworkSeed?: string; bootstrapUrl?: string } {
+function parsePublishing(argv: string[]): { mode: "enabled" | "disabled"; testNetworkSeed?: string; bootstrapUrl?: string; labBridge?: boolean } {
   const val = (flag: string): string | undefined => {
     const i = argv.indexOf(flag);
     return i === -1 ? undefined : argv[i + 1];
@@ -92,9 +92,13 @@ function parsePublishing(argv: string[]): { mode: "enabled" | "disabled"; testNe
     } catch {
       throw new Error("--bootstrap-url must be a loopback http URL");
     }
-    if (u.protocol !== "http:" || u.hostname !== "127.0.0.1" || u.pathname !== "/" || u.search !== "" || u.username !== "") throw new Error("--bootstrap-url must be a loopback http URL");
+    // Milestone 6 hosting lab only: `--lab-bridge` also accepts the gateway of a local Docker
+    // lab bridge (isLabBridgeAddress), and only together with a synthetic test network.
+    const lab = argv.includes("--lab-bridge") && seed !== undefined && isLabBridgeAddress(u.hostname);
+    if (u.protocol !== "http:" || (u.hostname !== "127.0.0.1" && !lab) || u.pathname !== "/" || u.search !== "" || u.username !== "") throw new Error("--bootstrap-url must be a loopback http URL (or a local lab bridge with --lab-bridge and --publishing-network)");
   }
-  return { mode: mode === "disabled" ? "disabled" : "enabled", ...(seed !== undefined ? { testNetworkSeed: seed } : {}), ...(boot !== undefined ? { bootstrapUrl: boot.replace(/\/$/, "") } : {}) };
+  const labBridge = boot !== undefined && new URL(boot).hostname !== "127.0.0.1";
+  return { mode: mode === "disabled" ? "disabled" : "enabled", ...(seed !== undefined ? { testNetworkSeed: seed } : {}), ...(boot !== undefined ? { bootstrapUrl: boot.replace(/\/$/, "") } : {}), ...(labBridge ? { labBridge: true } : {}) };
 }
 
 function parsePort(argv: string[]): number {

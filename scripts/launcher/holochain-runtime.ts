@@ -118,6 +118,8 @@ export interface PublishingOptions {
   testNetworkSeed?: string;
   /** Use this project-owned loopback bootstrap/relay instead of starting one (tests only). */
   bootstrapUrl?: string;
+  /** M6 hosting lab: bootstrapUrl is a local Docker lab-bridge gateway (dev-runtime allowLabBridge). */
+  labBridge?: boolean;
 }
 
 /** `revoked_at` is `null` (msgpack None) or absent when a grant is still active. */
@@ -265,7 +267,7 @@ export class HolochainRuntime {
     }
 
     const adminPort = await freePort();
-    const paths = writeConductorConfig({ dir: path.join(this.dir, "c"), adminPort, adminOrigin: ADMIN_ORIGIN, bootstrapUrl: localNet, relayUrl: localNet });
+    const paths = writeConductorConfig({ dir: path.join(this.dir, "c"), adminPort, adminOrigin: ADMIN_ORIGIN, bootstrapUrl: localNet, relayUrl: localNet, ...(this.pubOpts.labBridge === true ? { allowLabBridge: true } : {}) });
     this.conductor = startConductor(paths, this.passphrase());
     this.writePids();
     this.conductor.child.once("exit", () => {
