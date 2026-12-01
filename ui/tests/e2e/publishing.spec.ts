@@ -53,6 +53,8 @@ let A: LauncherProcess;
 let B: LauncherProcess;
 let portA = 0;
 let stateA = "";
+let portB = 0;
+let stateB = "";
 let ctxA: BrowserContext;
 let ctxB: BrowserContext;
 let pageA: Page;
@@ -87,7 +89,9 @@ test.beforeAll(async ({ browser }) => {
   portA = await freePort();
   stateA = LauncherProcess.newStateDir();
   A = await LauncherProcess.start(stateA, portA, netArgs);
-  B = await LauncherProcess.start(LauncherProcess.newStateDir(), await freePort(), netArgs);
+  portB = await freePort();
+  stateB = LauncherProcess.newStateDir();
+  B = await LauncherProcess.start(stateB, portB, netArgs);
   ctxA = await guarded(browser);
   ctxB = await guarded(browser);
 });
@@ -412,6 +416,30 @@ test("two windows: a review made stale by another window is refused, then recove
   await openPublish(pageA);
   await expect(d.getByTestId("release-item")).toHaveCount(4);
   await pageA.keyboard.press("Escape");
+});
+
+test("a release recorded while the other peer is offline reaches it when it comes back", async () => {
+  await B.stop(); // B (and its conductor) offline
+  const api = await nodeSession(A);
+  const site = ((await api("/api/sites/list", {})).body.value as unknown as { site: string; name: string; latestRevision: string }[]).find((s) => s.name === "Release Bakery");
+  if (site === undefined) throw new Error("site");
+  const p = await api("/api/publish/prepare", { site: site.site, revision: site.latestRevision, lang: "es" });
+  const c = await api("/api/publish/confirm", { confirmation: p.body.value?.["confirmation"], opId: opId() });
+  expect(c.body.ok).toBe(true); // committed locally while no other peer is reachable
+  const release = c.body.value?.["release"] as string;
+  const st = (await api("/api/publish/state", { site: site.site })).body.value as { releases: { release: string; peerReceipts: number | null }[] };
+  expect(st.releases.find((r) => r.release === release)?.peerReceipts).toBe(0); // not yet received by anyone
+  B = await LauncherProcess.start(stateB, portB, netArgs); // B comes back
+  const apiB = await nodeSession(B);
+  const t0 = Date.now();
+  let found = false;
+  while (Date.now() - t0 < 180_000 && !found) {
+    found = (await apiB("/api/verify/evidence", { release })).body.ok;
+    if (!found) await new Promise((r) => setTimeout(r, 2_000));
+  }
+  console.log(`B retrieved the release recorded while it was offline after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  expect(found).toBe(true);
+  await connectPage(pageB, B);
 });
 
 test("simultaneous confirmations of two reviews: exactly one release is recorded", async () => {

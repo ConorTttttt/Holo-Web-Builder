@@ -127,8 +127,21 @@ export function VerifyDialog({ open, onClose }: { open: boolean; onClose: () => 
   );
 }
 
+/** Pill text that cannot be misread (e.g. "Confirmed" next to "Conflicting histories"). */
+function pill(p: VerificationReport["properties"][number]): { label: string; tone: "success" | "warning" | "danger" | "neutral" } {
+  if (p.id === "conflicting-histories") {
+    if (p.status === "verified") return { label: "None observed", tone: "success" };
+    if (p.status === "failed") return { label: "Conflict observed", tone: "danger" };
+  }
+  if (p.id === "release-currency" && p.status === "verified") {
+    return p.reason === "HISTORICAL" ? { label: "Older release", tone: "warning" } : { label: "Latest known", tone: "success" };
+  }
+  return STATUS[p.status];
+}
+
 function Report({ report }: { report: VerificationReport }): ReactNode {
-  const tone = report.conclusion === "files-match-authorised-release" ? "success" : report.conclusion === "files-do-not-match" || report.conclusion === "release-not-authorised" ? "danger" : "warning";
+  // An authorised but OLDER release is a caution, not an unqualified success.
+  const tone = report.conclusion === "files-match-authorised-release" ? (report.newerKnown.length > 0 ? "warning" : "success") : report.conclusion === "files-do-not-match" || report.conclusion === "release-not-authorised" ? "danger" : "warning";
   const checked = report.properties.filter((p) => p.status !== "not-implemented");
   const future = report.properties.filter((p) => p.status === "not-implemented");
   return (
@@ -139,7 +152,7 @@ function Report({ report }: { report: VerificationReport }): ReactNode {
       <ul className="ow-verify__list">
         {checked.map((p) => (
           <li key={p.id} data-testid={`verify-prop-${p.id}`} data-status={p.status} data-reason={p.reason}>
-            <StatusPill tone={STATUS[p.status].tone}>{STATUS[p.status].label}</StatusPill> <strong>{PROPERTY_TEXT[p.id]}.</strong> {REASON_TEXT[p.reason]}
+            <StatusPill tone={pill(p).tone}>{pill(p).label}</StatusPill> <strong>{PROPERTY_TEXT[p.id]}.</strong> {REASON_TEXT[p.reason]}
           </li>
         ))}
       </ul>
