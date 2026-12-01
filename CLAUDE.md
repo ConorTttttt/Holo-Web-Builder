@@ -34,6 +34,9 @@ nix develop -c npm run dev:launcher       # run the app (development only)
 nix develop -c bash scripts/verify-m3.sh  # M3 verification, logs in .dev/logs/verify-m3
 nix develop -c bash scripts/verify-m4.sh  # full M4 verification (supersets M3), logs in .dev/logs/verify-m4
 nix develop -c bash scripts/verify-m5.sh  # full M5 verification (supersets M4), logs in .dev/logs/verify-m5
+VERIFY_REQUIRE_CLEAN=1 nix develop -c bash scripts/verify-m6.sh  # full M6 verification (supersets M5 + hosting lab)
+nix develop -c node scripts/openweb-host.ts <inspect|observe|deploy|status|list|rollback|recover|verify-served|serve>
+nix build .#static-host-image && docker load < result   # M6 OCI static host (reproducible)
 nix develop -c node scripts/openweb-verify.ts --files <zip> --evidence <json> --network <dna>   # verifier CLI
 nix develop -c node scripts/scan-artifacts.ts   # credential-shape scan of preserved artifacts
 nix develop -c bash scripts/m4-revision-bench.sh <label>   # revision benchmark (ignored Sweettest)
@@ -144,6 +147,38 @@ nix develop -c cargo fmt --all -- --check
   `about:blank` before opening a new launch link (fragment-only navigation does not reload).
 - The advisory candidate conductor (`.dev/advisory-candidate/bin/holochain`) is for isolated
   evaluation only; the project pin stays Holonix 0.7.1 until an official stable release.
+
+## Verification harness (M6A)
+- Every `scripts/verify-*.sh` sources `scripts/lib/verify-harness.sh`: `step` (required),
+  `advisory`, `skip`, then `verify_finish`. Exit 0 only if every required step passed;
+  1 FAIL, 2 INCOMPLETE (a required step skipped / exit 77), 3 ABORTED.
+- One log directory per run (`.dev/logs/<name>/<run>/`, `LATEST`). Never `rm -rf` earlier
+  runs: failures and reruns are evidence. Never hide an exit code with `; true`.
+- Report a run as passed only if its `result.txt` says PASS. Use `VERIFY_REQUIRE_CLEAN=1`
+  for milestone verification.
+
+## Hosting invariants (M6) — ADR 0018 (proposed), docs/hosting/
+- A deployment package is UNTRUSTED and carries no identity. Expectations (network, site,
+  publisher, release) come from the operator; evidence ONLY from the host's own publishing
+  peer (`source: holochain-agent`, ≤ 15 min). Never accept evidence shipped with a package.
+- Packages: strict in-memory ZIP, exact `openweb-static-site/1` layout, never `.openweb`.
+  Never change the export format or manifest for a provider (wrap instead).
+- Release store: write only through `ReleaseStore` (stage → sync → rename; atomic `active`
+  symlink). Records/logs live outside `sites/`; a web server mounts only `sites/`, read-only.
+  Rollback never touches Holochain.
+- Caddy: admin API disabled, no ACME, no access logs, GET/HEAD only, no listing. Use the
+  pinned nixpkgs Caddy (dev shell / `static-host-image`), never the system Caddy service.
+- Hosted status comes only from `verifyHostedWebsite` (HTTP evidence, origin + time).
+  "Deployment completed" never means "hosted". Never say "live", "public", "secure".
+- HTTP verification fetches only allow-listed project test origins (loopback, lab bridge);
+  never follow redirects; never add arbitrary internet fetching to the launcher.
+- Holo providers stay `not-available` / `unverified` in `shared/hosting-providers.ts` until
+  a real supported interface is tested. Never invent endpoints or results.
+- Docker lab: only `--internal` networks and objects labelled `openweb.lab=<id>`; remove
+  them with `teardownLab`. Never run Edge Node images with their default config (public
+  bootstrap/relay); mount the lab template read-only. `--lab-bridge` is lab-only.
+- The published Edge Node image is Holochain 0.6.1-rc.3 (incompatible: other DNA hash,
+  WASM imports missing). Never downgrade OpenWeb or fork a conductor to make it work.
 
 ## Network and privacy
 - Dev/test networks: project-owned loopback bootstrap/relay plus a random network seed.

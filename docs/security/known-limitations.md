@@ -41,3 +41,31 @@ Development preview. Not production-ready. Synthetic data only.
 | S30 | No domain, organisation or credential binding | Content integrity alone does not stop phishing (cloned files verify) | Explained in release-verification.md §6; future trust protocols (ADR 0015) |
 | S31 | Development publishing networks: local-only by default. Test networks only on a project-owned loopback bootstrap | No real publishing between real people yet | Public networks remain prohibited (conductor advisories) |
 | S32 | Uninstalling either app deletes its databases (holochain 0.7.1) | Data loss if done manually | The launcher never uninstalls; disable/enable only. Prominent warning in database-transition.md |
+
+## Milestone 6: hosting (development preview)
+
+- **Publishing can time out when previously seen peers are offline** (found in the M6 lab,
+  run 5).
+  - **What happened.** Agent A published a second release after the hosting peer and
+    three Edge Nodes had joined the publishing network and then stopped. The `publish`
+    zome call failed with TIMEOUT. The conductor log shows `must_get_valid_record`
+    during **validation of A's own new release** (publishing integrity zome) failing
+    with `iroh connect timed out`: the conductor tried to fetch a dependency from an
+    authority that was offline.
+  - **The UI behaved as designed.** It showed "Nothing new was published" with "Check and
+    try again" (same operation id; never a double publish).
+  - **Mitigations in M6:**
+    - the hosting peer is treated as the always-on node and comes back before
+      publishing;
+    - the lab test records how many attempts a publish needed.
+  - **Not fixed:** changing what validation fetches would change the publishing DNA,
+    which is out of scope. Candidates for a later milestone: always-on peers, shorter
+    peer-info expiry on the bootstrap, or validation that prefers local authored data.
+- **Mixed versions within one page view** during an activation (measured;
+  `docs/hosting/deployment-protocol.md` §6).
+- **Rootful Docker.** The lab relies on the system Docker daemon. Rootless runtimes are
+  not installed.
+- **Exact clones verify.** Identical files on another origin pass content verification.
+  Only the expected origin distinguishes them; domain binding is not implemented.
+- **No TLS and no public exposure.** Static hosts serve plain HTTP on the host-only lab
+  bridge or loopback.

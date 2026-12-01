@@ -218,3 +218,40 @@ nothing automatically from other origins. Publishing and hosting are planned.
   - disable/enable only. **Never uninstall**: uninstall deletes databases.
 - **Future trust records:** separate DNAs referencing public websites and releases
   (ADR 0015).
+
+## 9. Hosting (Milestone 6, development preview) — ADR 0018 (proposed)
+
+```
+ Publisher (OpenWeb Studio)                    Host operator (no publisher keys, no projects)
+ ┌──────────────────────────┐                  ┌───────────────────────────────────────────────────┐
+ │ launcher + conductor     │  publishing      │ hosting publishing peer (own agent; publishing    │
+ │ openweb_studio (private) │  network         │ app only; read grant get_release/site_info/       │
+ │ openweb_publishing ──────┼──(synthetic)─────┼─ site_history)  ── or the official Holo Edge Node │
+ └───────────┬──────────────┘                  │          │ evidence (holochain-agent, ≤15 min)    │
+             │ Export → -website.zip (untrusted)│          ▼                                        │
+             └────────────────────────────────►│ openweb-host deploy: inspect → authorise → stage  │
+                                               │   → rename → record → atomic `active` swap        │
+                                               │ <host>/sites/<label>/releases/<digest> (ro)       │
+                                               │          │ mounted read-only                      │
+                                               │          ▼                                        │
+                                               │ Caddy (host process or static-host-image OCI)     │
+                                               └──────────┬────────────────────────────────────────┘
+                                                          │ plain HTTP (lab only)
+                         visitors' browsers ◄─────────────┤
+                         openweb-host verify-served ──────┘ (allow-listed origins; per observation)
+```
+
+- **Independent of the editor.** Serving needs no OpenWeb Studio, React, GrapesJS or
+  conductor. This was tested with the launcher, the authoring conductor and the hosting
+  peer all stopped.
+- **Provider boundary.** `scripts/hosting/provider.ts` (`HostingProvider`, small).
+  Implemented: `local-static`. Catalogue (`shared/hosting-providers.ts`):
+  - Export website files: available;
+  - Self-hosted server: development preview;
+  - Holo Hosting: not available;
+  - My HoloPort: not verified.
+- **Storage, deployment, verification and delivery stay separate.** A future storage
+  network (e.g. Media Core, deferred) would replace only the transfer of the package to
+  the host. The signed manifest and the verification stay as they are.
+- **Status vocabulary:** `docs/hosting/hosted-content-verification.md` §3–4.
+- **Lab topology and isolation:** `docs/hosting/virtual-hosting-laboratory.md`.

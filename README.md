@@ -3,8 +3,8 @@
 A local-first, no-code static website builder built on Holochain. **Private, unreleased,
 not production-ready.** No project licence has been selected yet (see `DECISIONS.md`, D07).
 
-**Current state: Milestone 5, verifiable decentralised publishing** (on top of Milestone 4,
-portable projects and static website export). There is a
+**Current state: Milestone 6, independent website hosting and Holo Hosting research**
+(development preview), on top of Milestone 5, verifiable decentralised publishing. There is a
 React application (welcome, dashboard, settings) with a three-panel visual editor built on
 GrapesJS core, plus a **development-only** launcher that connects the UI to a real local
 Holochain conductor.
@@ -36,6 +36,25 @@ entries, readable only by your conductor. The app supports:
     ([verification](docs/formats/release-verification.md); CLI `scripts/openweb-verify.ts`).
   - Recording a release is **not hosting**: nothing is put online. A matching release
     does not mean a website is safe or belongs to an organisation.
+
+- **Hosting** (Milestone 6, **development preview, command line only**). A host
+  operator:
+  - runs its own **hosting publishing peer**, an independent agent that holds only
+    public release records;
+  - verifies a website package against the signed release, and deploys it into
+    immutable, read-only release directories served by Caddy, either on the machine or
+    in a reproducible OCI container (`nix build .#static-host-image`);
+  - can roll back;
+  - checks what is actually served over HTTP.
+
+  Tools: `scripts/openweb-host.ts`, [deployment protocol](docs/hosting/deployment-protocol.md),
+  [hosted-content verification](docs/hosting/hosted-content-verification.md).
+  - **Holo's official Edge Node recipes** (Holochain 0.7.0 / 0.7.1) run the publishing
+    app unchanged. The **published** Edge Node image (0.6.1-rc.3) does not
+    ([details](docs/hosting/edgenode-deployment.md)).
+  - **Holo offers no static website hosting** that OpenWeb could use
+    ([research](docs/research/holo-hosting-integration.md)).
+  - Nothing is hosted publicly. Only isolated lab networks are used.
 
 Everything works without internet access. Publishing networks are local-only by default.
 Synthetic test networks run on a project-owned loopback bootstrap. No public network is
@@ -117,8 +136,15 @@ nix develop -c cargo fmt --all -- --check
 nix develop -c bash scripts/m4-revision-bench.sh <label>  # revision-history benchmark (1..1000 revisions)
 nix develop -c node ui/tests/fixtures/archives/generate.ts # regenerate hostile archives + sample exports
 
-nix develop -c bash scripts/verify-m4.sh # everything above (+ network-isolated runs), logged
-nix develop -c npm run dev:clean-runs    # delete disposable test-conductor data (keeps reports)
+VERIFY_REQUIRE_CLEAN=1 nix develop -c bash scripts/verify-m6.sh  # everything (+ isolated runs + hosting lab), logged;
+                                         # exits non-zero if any required step fails (scripts/lib/verify-harness.sh)
+nix develop -c npm run dev:clean-runs -- --created-before <ISO> --expect-count <N> --evidence-dir .dev/logs/cleanup-<m> --dry-run
+                                         # disposable test-conductor data, approved scope only (docs/test-data-retention.md)
+
+# Milestone 6 hosting (development preview)
+nix build .#static-host-image && docker load < result                 # reproducible OCI static host
+cd ui && OPENWEB_HOSTING_LAB=1 nix develop -c npx playwright test --project=hosting   # virtual hosting lab, end to end
+nix develop -c node scripts/openweb-host.ts inspect --package <site>-website.zip   # see docs/hosting/
 ```
 
 Network-isolated runs (loopback only, ADR 0006):
@@ -143,9 +169,12 @@ dnas/site_builder/            DNA + integrity/coordinator zomes (+ Sweettest, te
 workdir/                      happ.yaml, web-happ.yaml (bundles are build outputs)
 shared/                       app-errors, launcher-api, csp, image-sniff, zip (used by UI, launcher, scripts)
 scripts/launcher/             development launcher (dev only): guards, sessions, runtime, persistence endpoints
-scripts/lib/                  dev-runtime, app-auth-probe, secret-encodings
+scripts/lib/                  dev-runtime, app-auth-probe, secret-encodings, verify-harness (all verify-*.sh)
+scripts/hosting/              M6: package inspection, release store, Caddy config, hosted verification,
+                              hosting publishing peer, provider interface; lab/ = Edge Node + static-host drivers
+scripts/openweb-host.ts       M6 deployment CLI (inspect, observe, deploy, status, list, rollback, verify-served, serve)
 scripts/*.ts|sh               build-zomes, m1-smoke, auth-regression, m3-perf, clean-test-runs,
-                              check-dna-reproducible, verify-m2/m3/m4, m4-revision-bench
+                              check-dna-reproducible, verify-m2/m3/m4/m5/m6, m4-revision-bench
 ui/src/                       React app: screens, editor (incl. export + preview dialogs), project (schema,
                               validation, shared site styles), portable (backup format, workflows),
                               export (static website generator),
@@ -156,12 +185,14 @@ ui/tests/                     e2e (Playwright), contract (real adapters), fixtur
                               exports: sample static website), screenshot scripts
 docs/                         architecture, frontend, editor integration, design system, schema,
                               formats/ (backup + static website specs), security/, adr/, dependency
-                              inventory, reports, plan, upstream-drafts
+                              inventory, reports, plan, upstream-drafts, hosting/ (M6 lab, deployment,
+                              verification, Edge Node, container, managed Holo), research/
 ```
 
 ## What is deliberately not implemented yet
 
-Website hosting, custom domains and domain verification (M6+), publisher identity
+Hosting from inside the app (one-click), public hosting, managed Holo Hosting, TLS, custom
+domains and domain verification, publisher identity
 verification, key rotation, ownership transfer, revocation, browser verification,
 phishing reporting, full revision-history export,
 identity recovery, desktop packaging, multiple pages, collaboration, deleting websites,

@@ -10,7 +10,7 @@ This register supersedes the v0.1 decision questionnaire. Confirmed choices are 
 | D02 | Website capabilities | CONFIRMED | Static websites first; blogs/CMS, commerce, forms with server processing, accounts and dynamic apps later. |
 | D03 | Delivery | CONFIRMED | Desktop first, browser later. Local browser-based dev UI is permitted; select first desktop OS and wrapper after proof. |
 | D04 | Decentralisation | CONFIRMED | Decentralised core with optional managed services. No mandatory central provider/account for editing, backups or export. |
-| D05 | Hosting implementation | PROVISIONAL | Portable static export and independent Caddy/test host first; no actual external hosting or purchase without approval. |
+| D05 | Hosting implementation | PROVISIONAL | Portable static export and independent Caddy/test host first; no actual external hosting or purchase without approval. **M6:** independent verified hosting (Caddy, OCI) implemented as a development preview; Holo route in ADR 0018 (proposed). |
 | D06 | Collaboration | CONFIRMED | Single-user editing first. Private drafts and explicit public release metadata are proposed technical defaults; no CRDT integration initially. |
 | D07 | Software licence | OPEN | Shortlist Apache-2.0 and AGPL-3.0. Review compatibility, distribution and contribution policy before selecting; no public release until approved. |
 | D08 | Development environment | OPEN | Claude inspects actual OS, toolchain, repo, disk, permissions and dependency/network access; propose supported setup, do not guess host. |
@@ -66,6 +66,41 @@ Verbatim: `docs/plan/2026-12-01-milestone-5-implementation-authorisation.md`.
   a restart.
 - **Publishing language:** not stored. The release-history export regenerates the files
   and checks the fingerprint, asking for the language if it differs.
+
+### A4. Owner decisions recorded in Milestone 6 (1 December 2026)
+Source: the owner's Milestone 6 brief given in the session. **It is not stored verbatim in
+`docs/plan/`;** this table summarises its decisions.
+
+| Topic | Decision | Applied |
+|---|---|---|
+| M5 | **Accepted in principle**, subject to fixing the verification harness and a clean full run; then integrate into `main` non-destructively, tag `m5-verifiable-publishing`, branch for M6; nothing pushed | Harness fixed (all verify scripts); run 1 FAIL (my test leak, reported), run 2 **PASS 30/30** clean at `d65f668`; `main` fast-forwarded to `d65f668`, tag created there; branch `milestone-6-holo-hosting` |
+| Hardware | No physical HoloPort; a virtual lab on this machine; no purchases | Docker lab (`docs/hosting/virtual-hosting-laboratory.md`) |
+| Hosting strategy | Holo Hosting is the preferred managed candidate; stay compatible with independent hosts and plain static servers; no lock-in | ADR 0018 (proposed) |
+| Existing architecture | Both DNAs, agents, histories, formats, fingerprints, verifier and security controls preserved; **no new hosting DNA** | No DNA, zome or format change (DNA hashes asserted) |
+| Media Core / MoQ | Deferred; not a dependency | Not used |
+| Advisories | Keep the Holonix 0.7.1 pin; the self-built candidate is not the default; isolated networks only; draft 05 not sent | Unchanged |
+| Cleanup | The 98 disposable M5 test dirs (~8.9 GB) **approved** under the retention policy; the Downloads copy is kept | **Done:** 98 of 98, 8,891 MB; evidence `.dev/logs/cleanup-m6/` |
+| External services | No accounts, payments, public deployment, upstream contact | None. The Holo enquiry is drafted, **not sent** |
+
+**Reversible engineering decisions made in M6** (routine; listed for review):
+- Docker (rootful system daemon, the user is in the `docker` group) for the lab. Rootless
+  runtimes are not installed and would need system packages.
+- `--lab-bridge` / `allowLabBridge`: a local Docker lab-bridge gateway is accepted as a
+  bootstrap/relay address in **development** only (security boundary note in the M6 report).
+- Caddy 2.11.4 from pinned nixpkgs, added to the dev shell, and the `static-host-image`
+  flake output (non-root, read-only).
+- Edge Node 0.7.0/0.7.1 images **built locally** from Holo's unmodified official recipes
+  for testing. They are not published and not a dependency.
+- Hosting statuses and the provider catalogue (`shared/hosting-providers.ts`).
+
+**Open (owner):**
+- ADR 0018 approval.
+- Whether to send the Holo enquiry.
+- Whether to stabilise browser-level consistency during activation with release-specific
+  URLs. That changes the hosting layout, or the export format.
+- Who would operate a production publishing bootstrap/relay.
+- Public deployment, domains and TLS (D05 stays PROVISIONAL).
+- Whether to run extra containers on a Holo Node.
 
 ## B. Reversible engineering defaults (review at plan gate)
 | ID | Decision | Default / rationale |

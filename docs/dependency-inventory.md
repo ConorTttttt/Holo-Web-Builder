@@ -194,3 +194,25 @@ The TSV files were produced from these outputs (see headers in each file).
   - `ui/src/publishing/*`.
 - **Advisory candidate conductor:** evaluation only, **not adopted** (owner decision).
   Build inputs, binary fingerprint and results: `security/advisory-assessment.md` §6–7.
+
+## Milestone 6 (1 December 2026)
+**No new npm or Rust dependency and no version change.** `package-lock.json` and
+`Cargo.lock` are unchanged. All new TypeScript (`scripts/hosting/**`,
+`scripts/openweb-host.ts`, `shared/hosting-providers.ts`, `ui/src/publishing/HostingOptions.tsx`)
+uses existing dependencies and Node built-ins.
+
+| Component | Version / pin | Licence | Where | Role |
+|---|---|---|---|---|
+| Caddy | 2.11.4 (pinned nixpkgs via `flake.lock`; `/nix/store/nrv72kxy…-caddy-2.11.4`) | Apache-2.0 | dev shell + `static-host-image` | static web server (admin API off) |
+| BusyBox | 1.37.0 (pinned nixpkgs) | GPL-2.0-only | `static-host-image` only | in-container health check (`wget`). **Licence note:** an image that *distributes* BusyBox carries GPL-2.0 source obligations. This matters only if the image is ever distributed; part of the open licence review (D07) |
+| `openweb-static-host:m6` | image id `sha256:40737ae75e3eb730e2d2e0e9f2839ade0894d83446b70fc8086300b039dada5e`, tarball sha256 `e236868a40644d9aaa7c06cf419fcb24f8e14d4da0c1f88c51d1468100804f19` (identical on `nix build --rebuild`) | (contents above) | flake output | OCI static host |
+| Docker Engine | 29.1.3 (system package, rootful) | Apache-2.0 | **host tool, not a project dependency** | lab containers |
+| Holo Edge Node images | published `sha256:bd6336f1…` (0.6.1-rc.3); local builds of official recipes `ed76b36` (0.7.0) and `7d5ce5b` (0.7.1) | CAL-1.0 (repository `LICENSE.md`) | **test only**, never shipped | compatibility tests |
+| `kitsune2-bootstrap-srv` | from the pinned Holonix (unchanged) | Apache-2.0 | dev shell | lab bootstrap + relay (now also on a lab bridge) |
+
+- **Not used:** the system Caddy 2.6.2 service, `holo-cli`/SquashFS tooling, `hc-http-gw`,
+  HWC and h2hc-linker. They were researched only.
+- **Advisories:**
+  - Caddy's Go module tree was not scanned (`govulncheck` is not installed). Recheck
+    before any public use.
+  - The Edge Node conductors' crates are in `docs/security/hosting.md` §2.
