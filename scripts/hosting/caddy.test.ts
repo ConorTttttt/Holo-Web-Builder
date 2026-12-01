@@ -131,6 +131,22 @@ describe("Caddy static host", () => {
     expect((await raw("GET", "/")).body).toContain("Version two");
   }, 30_000);
 
+  it("serves a host directory stored under a dot-directory (regression: `.dev/…`)", async () => {
+    const dotRoot = path.join(work, ".dev-like", "host");
+    const s2 = ReleaseStore.open(dotRoot);
+    await s2.deploy("bakery", v1.files, rec(v1));
+    const [p2, h2] = [await freePort(), await freePort()];
+    const c2 = await startCaddy(path.join(work, ".dev-like", "caddy"), caddyConfig({ sitesRoot: path.join(s2.root, "sites"), sites: [{ label: "bakery", listen: `127.0.0.1:${p2}` }], health: `127.0.0.1:${h2}` }), [p2]);
+    try {
+      const o = `http://127.0.0.1:${p2}`;
+      const r = await verifyHostedWebsite({ origin: o, allowedOrigins: [o], evidence: evidenceFor(id, observation(id, v1.digest)), context: { publishingDna: id.dna, site: id.site, publisher: id.author } });
+      expect(r.hostIssues).toEqual([]);
+      expect(r.status).toBe("hosted-content-verified");
+    } finally {
+      await stopManaged(c2);
+    }
+  });
+
   it("admin API disabled and nothing persisted outside the run directory", () => {
     const log = readFileSync(path.join(runDir, "caddy.log"), "utf8");
     expect(log).toMatch(/admin endpoint disabled/);

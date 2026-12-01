@@ -52,7 +52,10 @@ export function caddyConfig(opts: { sitesRoot: string; sites: readonly SiteListe
         { handle: [{ handler: "headers", response: { set } }] },
         { match: [{ path: ["/assets/*"] }], handle: [{ handler: "headers", response: { set: { "Cache-Control": ["public, max-age=31536000, immutable"] } } }] },
         { match: [{ not: [{ path: ["/assets/*"] }] }], handle: [{ handler: "headers", response: { set: { "Cache-Control": ["no-cache"] } } }] },
-        { handle: [{ handler: "file_server", root: path.posix.join(opts.sitesRoot, s.label, "active"), index_names: ["index.html"], hide: [".*"] }], terminal: true },
+        // No `hide`: Caddy applies it to components of the FILESYSTEM path, so ".*" would hide
+        // a whole site stored under a dot-directory (found in the M6 lab: `.dev/…`). Hidden
+        // REQUEST paths are refused by the route above; packages never contain hidden files.
+        { handle: [{ handler: "file_server", root: path.posix.join(opts.sitesRoot, s.label, "active"), index_names: ["index.html"] }], terminal: true },
       ],
       // No access log: visitor addresses are not collected (privacy; docs/security/hosting.md).
     };

@@ -42,6 +42,9 @@ export default defineConfig({
     { name: "portability", testMatch: /portability\.spec\.ts/, workers: 1, timeout: 300_000 } as never,
     // Milestone 5: signed releases, two agents on a synthetic test network, verification.
     { name: "publishing", testMatch: /publishing\.spec\.ts/, workers: 1, timeout: 300_000 } as never,
+    // Milestone 6: the virtual hosting lab (Docker, Edge Node, static hosts). Opt-in, because
+    // it needs Docker and the lab images: OPENWEB_HOSTING_LAB=1 (scripts/verify-m6.sh sets it).
+    ...(process.env["OPENWEB_HOSTING_LAB"] === "1" ? [{ name: "hosting", testMatch: /hosting\.spec\.ts/, workers: 1, timeout: 600_000 } as never] : []),
   ],
   webServer: {
     command: `npx vite preview --port ${PREVIEW_PORT} --strictPort`,

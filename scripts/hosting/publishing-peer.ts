@@ -29,7 +29,7 @@ import { EVIDENCE_PROTOCOL, PUBLISHING_PROTOCOL, VERIFY_LIMITS, ACTION_HASH_B64,
 import { LOOPBACK, freePort, newPassphrase, startConductor, stopManaged, waitForTcp, writeConductorConfig, type ManagedProcess } from "../lib/dev-runtime.ts";
 
 export const HOST_PEER_APP_ID = "openweb_publishing_host";
-const ROLE = "openweb_publishing";
+const ROLE = "publishing";
 const ZOME = "publishing";
 const ADMIN_ORIGIN = "openweb-hosting-peer";
 const APP_ORIGIN = "openweb-hosting-peer-app";
@@ -160,14 +160,27 @@ export class PublishingPeer {
     await this.revokeOwnGrants(); // left by an unclean shutdown
     const [keyPair, signingKey] = await generateSigningKeyPair();
     const capSecret = await randomCapSecret();
-    this.grant = await admin.grantZomeCallCapability({
-      cell_id: this.cellId,
-      cap_grant: {
-        tag: GRANT_TAG,
-        grant: { functions: { type: "listed", value: HOST_PEER_FUNCTIONS.map((f) => [ZOME, f] as [string, string]) } },
-        constraint: { type: "assigned", value: { secret: capSecret, assignees: [signingKey] } },
-      },
-    });
+    const cellId = this.cellId;
+    // After a conductor restart, enableApp can return before the cell has started
+    // (CellNotRunning/NotStarted, seen in the M6 lab): wait for it, bounded.
+    const deadline = Date.now() + 60_000;
+    for (;;) {
+      try {
+        this.grant = await admin.grantZomeCallCapability({
+          cell_id: cellId,
+          cap_grant: {
+            tag: GRANT_TAG,
+            grant: { functions: { type: "listed", value: HOST_PEER_FUNCTIONS.map((f) => [ZOME, f] as [string, string]) } },
+            constraint: { type: "assigned", value: { secret: capSecret, assignees: [signingKey] } },
+          },
+        });
+        break;
+      } catch {
+        // Never surface the raw conductor error (it may contain request details).
+        if (Date.now() > deadline) throw new Error("the hosting peer's publishing cell did not start");
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    }
     setSigningCredentials(this.cellId, { capSecret, keyPair, signingKey });
     const { port } = await admin.attachAppInterface({ allowed_origins: APP_ORIGIN, installed_app_id: HOST_PEER_APP_ID });
     const { token } = await admin.issueAppAuthenticationToken({ installed_app_id: HOST_PEER_APP_ID, single_use: true, expiry_seconds: 30 });

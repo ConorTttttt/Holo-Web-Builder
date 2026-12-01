@@ -1,0 +1,14 @@
+{
+  "format": "openweb-deployment/1",
+  "label": "bakery",
+  "manifestDigest": "498548ee471f1e907590ba5b40520e47a05da2c241e7172cf21242d46971dcb8",
+  "release": "uhCkkxFXtZE-EDVA5Qusn7MehCOVT4f-0YKkyhuuIcA_UsAIn8ZN8",
+  "site": "uhCkk-v0UWXhawPA0Gmi7wbZ_o05EaU7-Q-2UhLvC1-T_reTX3giO",
+  "publisher": "uhCAkRaWCYyXOa1IhIGyfqkzdm-Qnpf6ZqU39vtPSuZc6c0NDQu7a",
+  "publishingDna": "uhC0kaaaoHCG0exmc3Zbu161--0ED08Y6wuvChIhr7kCAiRz7qKLW",
+  "verifiedAt": 1796159352478,
+  "evidenceObservedAt": 1796159352248,
+  "historicalAtVerification": false,
+  "files": 3,
+  "bytes": 4239
+}

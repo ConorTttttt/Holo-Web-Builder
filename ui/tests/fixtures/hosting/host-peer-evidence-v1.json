@@ -1,0 +1,42 @@
+{
+  "protocol": "openweb-release-evidence/1",
+  "source": "holochain-agent",
+  "network": {
+    "protocol": "openweb-publishing/1",
+    "publishingDna": "uhC0kaaaoHCG0exmc3Zbu161--0ED08Y6wuvChIhr7kCAiRz7qKLW"
+  },
+  "observedAt": 1796159352248,
+  "release": {
+    "release": "uhCkkxFXtZE-EDVA5Qusn7MehCOVT4f-0YKkyhuuIcA_UsAIn8ZN8",
+    "site": "uhCkk-v0UWXhawPA0Gmi7wbZ_o05EaU7-Q-2UhLvC1-T_reTX3giO",
+    "previous": null,
+    "author": "uhCAkRaWCYyXOa1IhIGyfqkzdm-Qnpf6ZqU39vtPSuZc6c0NDQu7a",
+    "committedAt": 1796159343620,
+    "schemaVersion": 1,
+    "manifestFormat": "openweb-static-site/1",
+    "digestAlgorithm": "sha-256",
+    "manifestDigest": "498548ee471f1e907590ba5b40520e47a05da2c241e7172cf21242d46971dcb8"
+  },
+  "site": {
+    "site": "uhCkk-v0UWXhawPA0Gmi7wbZ_o05EaU7-Q-2UhLvC1-T_reTX3giO",
+    "author": "uhCAkRaWCYyXOa1IhIGyfqkzdm-Qnpf6ZqU39vtPSuZc6c0NDQu7a",
+    "createdAt": 1796159343619
+  },
+  "history": {
+    "releases": [
+      {
+        "release": "uhCkkxFXtZE-EDVA5Qusn7MehCOVT4f-0YKkyhuuIcA_UsAIn8ZN8",
+        "site": "uhCkk-v0UWXhawPA0Gmi7wbZ_o05EaU7-Q-2UhLvC1-T_reTX3giO",
+        "previous": null,
+        "author": "uhCAkRaWCYyXOa1IhIGyfqkzdm-Qnpf6ZqU39vtPSuZc6c0NDQu7a",
+        "committedAt": 1796159343620,
+        "schemaVersion": 1,
+        "manifestFormat": "openweb-static-site/1",
+        "digestAlgorithm": "sha-256",
+        "manifestDigest": "498548ee471f1e907590ba5b40520e47a05da2c241e7172cf21242d46971dcb8"
+      }
+    ],
+    "unavailable": 0,
+    "truncated": false
+  }
+}
