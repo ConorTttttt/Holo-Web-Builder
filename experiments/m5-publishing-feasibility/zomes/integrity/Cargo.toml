@@ -8,6 +8,11 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 name = "pubfeas_integrity"
 
+[features]
+# The release-ordering rule (ADR 0016). Disabled only for the measurement control build.
+default = ["ordering"]
+ordering = []
+
 [dependencies]
 hdi = { workspace = true }
 serde = { workspace = true }

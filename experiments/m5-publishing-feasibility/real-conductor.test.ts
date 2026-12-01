@@ -199,6 +199,11 @@ it("an M4 data directory keeps its complete signed history when a publishing app
   expect(chainAfter).toEqual(chainBefore);
   const pubChain = await dump(pubCellId);
   await app.client.close();
+  // Revoke the signing grant this test created (never leave live grants behind).
+  const grants = await admin.listCapabilityGrants({ installed_app_id: "openweb_publishing_feasibility", include_revoked: false });
+  for (const [cellId, infos] of grants) for (const g of infos) await admin.revokeZomeCallCapability({ action_hash: g.action_hash, cell_id: cellId });
+  const left = await admin.listCapabilityGrants({ installed_app_id: "openweb_publishing_feasibility", include_revoked: false });
+  expect(left.reduce((n, [, infos]) => n + infos.length, 0)).toBe(0);
   await admin.client.close();
   await stopManaged(conductor);
   await stopManaged(bootstrap);

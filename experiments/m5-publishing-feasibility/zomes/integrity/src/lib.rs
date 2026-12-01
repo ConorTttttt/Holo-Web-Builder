@@ -203,6 +203,58 @@ fn validate_site_release_link(
 }
 
 const IMMUTABLE: &str = "publishing records are immutable";
+pub const NOT_LATEST: &str =
+    "release history must be linear: `previous` is not the latest release of this site on the author's chain";
+
+/// Release ORDERING rule (agent-activity authorities and the author's inline validation).
+///
+/// Deterministic: the walk is bounded by hashes fixed in the signed action itself:
+/// from this action's `prev_action` down to an anchor (the declared `previous` release,
+/// or the site's creation for a first release). Releases of a site cannot precede the
+/// site's creation, so "no other release of this site between anchor and here" means
+/// `previous` is the author's latest earlier release of that site. Cost is proportional
+/// to the author's publishing activity since that anchor, not to the whole history.
+/// Missing data yields UnresolvedDependencies (retried by the conductor), never Invalid.
+#[cfg(feature = "ordering")]
+fn validate_release_order(
+    action: &TypedAction<CreateData>,
+) -> ExternResult<ValidateCallbackResult> {
+    let entry_hash = action.entry_hash().clone();
+    let release = match Release::try_from(must_get_entry(entry_hash)?.content) {
+        Ok(r) => r,
+        Err(_) => return invalid("not a Release entry"),
+    };
+    let anchor = release
+        .previous
+        .clone()
+        .unwrap_or_else(|| release.site.clone());
+    let Some(prev_action) = action.prev_action().cloned() else {
+        return invalid("a release cannot be the first action of a chain");
+    };
+    let walk = must_get_agent_activity(
+        action.author().clone(),
+        ChainFilter::until_hash(prev_action, anchor.clone()).include_cached_entries(),
+    )?;
+    for item in walk {
+        let a = item.action.action();
+        if item.action.as_hash() == &anchor || created_type(a) != Some(UnitEntryTypes::Release) {
+            continue;
+        }
+        let entry = match item.cached_entry {
+            Some(e) => e,
+            None => match a.entry_hash() {
+                Some(eh) => must_get_entry(eh.clone())?.content,
+                None => continue,
+            },
+        };
+        if let Ok(other) = Release::try_from(entry) {
+            if other.site == release.site {
+                return invalid(NOT_LATEST);
+            }
+        }
+    }
+    Ok(ValidateCallbackResult::Valid)
+}
 
 #[hdk_extern]
 pub fn validate(op: Op) -> ExternResult<ValidateCallbackResult> {
@@ -241,6 +293,11 @@ pub fn validate(op: Op) -> ExternResult<ValidateCallbackResult> {
             OpActivity::UpdateEntry { .. } | OpActivity::UpdatePrivateEntry { .. },
         ) => invalid(IMMUTABLE),
         FlatOp::AgentActivity(OpActivity::DeleteLink { .. }) => invalid(IMMUTABLE),
+        #[cfg(feature = "ordering")]
+        FlatOp::AgentActivity(OpActivity::CreateEntry {
+            app_entry_type: Some(UnitEntryTypes::Release),
+            action,
+        }) => validate_release_order(&action),
         FlatOp::AgentActivity(_) => Ok(ValidateCallbackResult::Valid),
     }
 }
