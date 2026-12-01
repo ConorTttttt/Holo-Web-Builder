@@ -79,11 +79,11 @@ export function SettingsScreen({ connection, navigate }: { connection: Connectio
 
         <section className="ow-card ow-settings" aria-labelledby="about-heading">
           <h2 id="about-heading">About this build</h2>
-          <p>OpenWeb Studio development preview (Milestone 3: private saving in Holochain). Working name. Not for production use.</p>
+          <p>OpenWeb Studio development preview (Milestone 4: editable project backups and website files). Working name. Not for production use.</p>
           <ul className="ow-muted">
-            <li>{AVAILABILITY.exportWebsite.reason}</li>
+            <li>Editable project: a backup you can import into OpenWeb Studio on this or another computer and keep editing. It contains the website, not your Holochain identity or earlier versions.</li>
+            <li>Website files: plain HTML, CSS and images that you can host anywhere. Exporting does not publish or host anything.</li>
             <li>{AVAILABILITY.publish.reason}</li>
-            <li>{AVAILABILITY.exportBackup.reason}</li>
           </ul>
         </section>
       </main>

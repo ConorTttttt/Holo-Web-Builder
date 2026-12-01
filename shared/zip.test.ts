@@ -127,3 +127,56 @@ describe("bounded decompression", () => {
     expect(new TextDecoder().decode(inflateRawSync(z.subarray(e.dataOffset, e.dataOffset + e.compressedSize)))).toBe("abcabcabc");
   });
 });
+
+describe("reader: each structural property in isolation", () => {
+  const issue = (bytes: Uint8Array): string => {
+    const d = readZipDirectory(bytes, LIMITS);
+    return d.ok ? "OK" : d.issue;
+  };
+  const patchCentral = (z: Uint8Array, off: number, value: number, size: 2 | 4): Uint8Array => {
+    const out = z.slice();
+    const v = new DataView(out.buffer);
+    for (let i = 0; i + 4 <= out.length; i++) {
+      if (v.getUint32(i, true) === 0x02014b50) {
+        if (size === 2) v.setUint16(i + off, value, true);
+        else v.setUint32(i + off, value, true);
+        break;
+      }
+    }
+    return out;
+  };
+  const one = craftZip([{ name: "a.txt", data: "hello world" }]);
+  it("central CRC differs from the local header", () => expect(issue(patchCentral(one, 16, 0xdeadbeef, 4))).toBe("CORRUPT"));
+  it("central compressed size differs from the local header", () => expect(issue(patchCentral(one, 20, 5, 4))).toBe("CORRUPT"));
+  it("central uncompressed size differs from the local header", () => expect(issue(patchCentral(one, 24, 5, 4))).toBe("CORRUPT"));
+  it("central method differs from the local header", () => expect(issue(patchCentral(one, 10, 8, 2))).toBe("CORRUPT"));
+  it("STORED entry whose sizes disagree with each other", () => expect(issue(craftZip([{ name: "a", data: "hello", declaredSize: 3 }]))).toBe("CORRUPT"));
+  it("entry data running past the central directory", () => expect(issue(craftZip([{ name: "a", data: "hello", declaredSize: 4000 }]))).toBe("CORRUPT"));
+  it("unsupported compression method (bzip2 = 12)", () => expect(issue(patchCentral(craftZip([{ name: "a", data: "x" }]), 10, 12, 2).map((b, i, arr) => (i === 8 && arr[0] === 0x50 ? 12 : b)))).toBe("UNSUPPORTED"));
+  it("truncated anywhere: never accepted", () => {
+    const z = craftZip([{ name: "a.txt", data: "hello world" }, { name: "b.txt", data: "more" }]);
+    for (let n = 0; n < z.length; n++) expect(issue(z.slice(0, n)), `cut at ${n}`).not.toBe("OK");
+  });
+  it("ambiguous: the same file twice under one name, and names differing only by case", () => {
+    expect(issue(craftZip([{ name: "x/y", data: "1" }, { name: "x/y", data: "2" }]))).toBe("DUPLICATE_PATH");
+    expect(issue(craftZip([{ name: "x/", data: "" }, { name: "X", data: "2" }]))).toBe("DUPLICATE_PATH");
+  });
+  it("non-UTF-8 file names", () => {
+    const z = craftZip([{ name: "abc", data: "1" }]);
+    const bad = z.slice();
+    // Replace "abc" in both headers with an invalid UTF-8 sequence.
+    for (let i = 0; i + 3 <= bad.length; i++) if (bad[i] === 0x61 && bad[i + 1] === 0x62 && bad[i + 2] === 0x63) bad.set([0xc3, 0x28, 0x63], i);
+    expect(issue(bad)).toBe("UNSAFE_PATH");
+  });
+  it("malformed DEFLATE data is reported as corrupt, not crashed on", async () => {
+    // A valid structure whose DEFLATE payload is garbage.
+    const garbage = craftZip([{ name: "a", data: "not deflate at all, just text", method: 0 }]);
+    const v = new DataView(garbage.buffer);
+    v.setUint16(8, 8, true); // local method -> DEFLATE
+    for (let i = 0; i + 4 <= garbage.length; i++) if (v.getUint32(i, true) === 0x02014b50) v.setUint16(i + 10, 8, true);
+    const d = readZipDirectory(garbage, LIMITS);
+    if (!d.ok) throw new Error(d.issue);
+    const x = await extractZipEntry(garbage, d.entries[0]!, 1000);
+    expect(x.ok ? "OK" : x.issue).toBe("CORRUPT");
+  });
+});

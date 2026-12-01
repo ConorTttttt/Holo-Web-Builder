@@ -64,6 +64,10 @@ export async function maliciousCases(): Promise<MaliciousCase[]> {
   const svgSha = await sha256Hex(svg);
   const polyglot = readImage("polyglot-png-html.png");
   const polySha = await sha256Hex(polyglot);
+  const elf = new Uint8Array([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, 0, ...new Array(120).fill(0)]);
+  const elfSha = await sha256Hex(elf);
+  const shell = enc.encode("#!/bin/sh\nrm -rf ~\n");
+  const shellSha = await sha256Hex(shell);
   const innerZip = craftZip([{ name: "evil.sh", data: "#!/bin/sh\necho owned\n" }]);
   const innerSha = await sha256Hex(innerZip);
   const big = new Uint8Array(4 * 1024 * 1024); // inflates far beyond its declared size
@@ -117,6 +121,11 @@ export async function maliciousCases(): Promise<MaliciousCase[]> {
     ["listed-file-missing.openweb", "MISSING_FILE", withManifest((x) => x, p.project, [], p.assets.slice(0, 1))],
     ["unlisted-file.openweb", "UNLISTED_FILE", withManifest((x) => ({ ...x, files: x.files.filter((f) => !f.path.endsWith(".jpg")) }))],
     ["polyglot-png-html.openweb", "IMAGE_INVALID", swapImage(0, polyglot, polySha, "png")],
+    // Executable content where an image is expected (consistent manifest, checksum and reference).
+    ["elf-executable-as-image.openweb", "IMAGE_INVALID", swapImage(0, elf, elfSha, "png")],
+    ["shell-script-as-image.openweb", "IMAGE_INVALID", swapImage(1, shell, shellSha, "jpg")],
+    ["executable-entry.openweb", "UNEXPECTED_FILE", craftZip([...files(), { name: "assets/run.sh", data: shell, mode: 0o100755 }])],
+    ["html-file.openweb", "UNEXPECTED_FILE", craftZip([...files(), { name: "index.html", data: "<script>alert(1)</script>" }])],
     ["image-referenced-but-missing.openweb", "IMAGE_MISSING", (async () => {
       const man = structuredClone(p.manifest);
       man.files = man.files.filter((f) => f.path !== p.assets[1]!.path);

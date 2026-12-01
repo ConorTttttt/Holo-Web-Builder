@@ -14,6 +14,10 @@ import { Button, Dialog, Icon, IconButton, Notice, StatusPill, type IconName } f
 import { discardWorkspace, getWorkspace, updateWorkspace } from "../workspace/temporaryWorkspaces";
 import { AssetRegistry, prepareImage } from "./assets";
 import { DEVICES, type DeviceId } from "./createEditor";
+import { ExportDialog, type ExportDone } from "./ExportDialog";
+import { PreviewDialog } from "./PreviewDialog";
+import { staticSite } from "../portable/workflows";
+import type { BackupAsset } from "../portable/backup";
 import { HistoryDialog } from "./HistoryDialog";
 import { Inspector, type ImageControls } from "./Inspector";
 import { Layers } from "./Layers";
@@ -177,6 +181,9 @@ function EditorLoaded({ initial, connection, navigate, onConverted }: { initial:
   const [leftTab, setLeftTab] = useState<"components" | "layers">("components");
   const [jsonOpen, setJsonOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [lastExport, setLastExport] = useState<{ kind: ExportDone["kind"]; at: number } | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -220,7 +227,20 @@ function EditorLoaded({ initial, connection, navigate, onConverted }: { initial:
   }, [view.version, name, assetVersion, projectId, savedAt, editedSinceOpen, current, controller]);
 
   const onResult = (r: OpResult): void => say(r.ok ? "success" : "info", r.message);
-  const unavailable = (reason: string): void => say("info", `Not available yet. ${reason}`);
+
+  /** Generate the website from the CURRENT editor content (for the preview only). */
+  const buildPreview = useCallback(async () => {
+    const project = snapshot();
+    if (project === null) return { ok: false as const, message: "The page contains content that OpenWeb Studio does not allow, so it cannot be previewed." };
+    const images: BackupAsset[] = [];
+    for (const sha of assetRefsOf(project)) {
+      const img = registry.image(sha);
+      if (img === undefined) return { ok: false as const, message: "An image on this page is not loaded in this window. Choose the image again or remove it." };
+      images.push(img);
+    }
+    return staticSite({ name: validName(name) ? name.trim() : "Untitled website", lang: "en", project, assets: images });
+  }, [snapshot, registry, name]);
+  const unavailable = (reason: string): void => say("info", reason);
 
   const save = useCallback(async (): Promise<boolean> => {
     if (!connected) {
@@ -419,7 +439,7 @@ function EditorLoaded({ initial, connection, navigate, onConverted }: { initial:
             {DEVICES.map((d) => (
               <button key={d.id} type="button" className="ow-btn ow-btn--ghost ow-btn--sm" aria-pressed={view.device === d.id} data-testid={`device-${d.id}`} title={`${d.name} preview width${d.width ? ` (${d.width})` : ""}`} onClick={() => editor?.Devices.select(d.id)}>
                 <Icon name={DEVICE_ICON[d.id]} />
-                {d.name}
+                <span className="ow-toolbar__label">{d.name}</span>
               </button>
             ))}
           </div>
@@ -434,10 +454,13 @@ function EditorLoaded({ initial, connection, navigate, onConverted }: { initial:
           <Button size="sm" variant="primary" icon="save" aria-disabled={connected && !saving ? undefined : "true"} aria-describedby="save-reason" data-testid="save-holochain" title="Save (Ctrl+S)" onClick={() => void save()}>
             {saving ? "Saving…" : "Save"}
           </Button>
-          <Button size="sm" variant="ghost" icon="export" aria-disabled="true" onClick={() => unavailable(AVAILABILITY.exportWebsite.reason)} title={AVAILABILITY.exportWebsite.reason}>
+          <Button size="sm" variant="secondary" icon="eye" data-testid="open-preview" title="Preview the website generated from your current edits" onClick={() => setPreviewOpen(true)}>
+            Preview
+          </Button>
+          <Button size="sm" variant="secondary" icon="export" data-testid="open-export" aria-disabled={connected ? undefined : "true"} title="Export an editable project or website files" onClick={() => (connected ? setExportOpen(true) : say("info", "Connect to your local Holochain to export. Exports are made from saved versions."))}>
             Export
           </Button>
-          <Button size="sm" variant="ghost" icon="publish" aria-disabled="true" onClick={() => unavailable(AVAILABILITY.publish.reason)} title={AVAILABILITY.publish.reason}>
+          <Button size="sm" variant="ghost" icon="publish" aria-disabled="true" data-testid="publish" onClick={() => unavailable(AVAILABILITY.publish.reason)} title={AVAILABILITY.publish.reason}>
             Publish
           </Button>
           <span id="save-reason" className="ow-visually-hidden">
@@ -463,7 +486,7 @@ function EditorLoaded({ initial, connection, navigate, onConverted }: { initial:
         <main className="ow-canvas-area" aria-label="Page canvas">
           {view.device !== "desktop" ? (
             <p className="ow-canvas-note" data-testid="preview-note">
-              Preview width only ({DEVICES.find((d) => d.id === view.device)?.width}). This does not show how a published site adapts to phones or tablets; responsive layouts have not been tested yet.
+              Editing at {DEVICES.find((d) => d.id === view.device)?.width} wide. Columns stack on narrow screens. Use Preview to see the generated website at this size.
             </p>
           ) : null}
           <div ref={canvasRef} className="ow-canvas" data-testid="canvas" />
@@ -482,6 +505,11 @@ function EditorLoaded({ initial, connection, navigate, onConverted }: { initial:
         <span data-testid="changes-status" className="ow-statusbar__item">
           {changesText}
         </span>
+        {lastExport !== null ? (
+          <span data-testid="export-status" className="ow-statusbar__item">
+            {lastExport.kind === "project" ? "Exported as an editable project" : "Exported as website files"} at {time(lastExport.at)} · not published
+          </span>
+        ) : null}
         <span className="ow-statusbar__item">{view.selected !== undefined && view.selected !== editor?.getWrapper() ? `Selected: ${labelOf(view.selected)}` : "Nothing selected"}</span>
         <span className="ow-statusbar__message" role="status" aria-live="polite" data-testid="status-message" data-tone={view.message?.tone ?? "info"}>
           {view.message?.text ?? ""}
@@ -538,6 +566,22 @@ function EditorLoaded({ initial, connection, navigate, onConverted }: { initial:
       </div>
 
       <ProjectJsonDialog open={jsonOpen} editor={editor} onClose={() => setJsonOpen(false)} onApplied={(n) => say("success", `Project JSON applied (${n} elements).`)} />
+      <ExportDialog
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        projectId={projectId}
+        unsaved={unsaved || controller.hasUnconfirmedSave}
+        savedAt={savedAt}
+        currentRevision={() => controller.baseline.revision}
+        repo={repo}
+        assets={assetRepo}
+        save={save}
+        onExported={(d) => {
+          setLastExport({ kind: d.kind, at: Date.now() });
+          say("success", `${d.kind === "project" ? "Exported as an editable project" : "Exported as website files"}: ${d.filename}. Nothing was published.`);
+        }}
+      />
+      <PreviewDialog open={previewOpen} onClose={() => setPreviewOpen(false)} build={buildPreview} />
       <HistoryDialog open={historyOpen} projectId={projectId} repo={repo} current={controller.baseline.revision} dirty={unsaved} onClose={() => setHistoryOpen(false)} onRestore={restore} />
       <ReconnectDialog open={reconnecting} connection={connection} onClose={() => setReconnecting(false)} />
       <Dialog

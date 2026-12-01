@@ -19,6 +19,9 @@ interface Registered {
   url: string;
   width: number;
   height: number;
+  /** Verified bytes (kept in memory only), used to generate the website preview. */
+  data: Uint8Array;
+  mime: AllowedImageMime;
 }
 
 export class AssetRegistry {
@@ -30,7 +33,7 @@ export class AssetRegistry {
     // Same digest = same bytes: keep the existing URL (the canvas may reference it).
     if (this.items.has(ref.sha256)) return;
     const url = URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type: mime }));
-    this.items.set(ref.sha256, { ref, url, width, height });
+    this.items.set(ref.sha256, { ref, url, width, height, data, mime });
     for (const l of this.listeners) l();
   }
 
@@ -43,6 +46,12 @@ export class AssetRegistry {
     const missing = shas.filter((s) => !this.items.has(s));
     if (missing.length > 0) return { ok: false, missing };
     return { ok: true, refs: shas.map((s) => this.items.get(s)!.ref) };
+  }
+
+  /** Bytes of a registered image (for the website preview), or undefined. */
+  image(sha: string): { sha256: string; mime: AllowedImageMime; data: Uint8Array; width: number; height: number } | undefined {
+    const a = this.items.get(sha);
+    return a === undefined ? undefined : { sha256: sha, mime: a.mime, data: a.data, width: a.width, height: a.height };
   }
 
   onChange(l: () => void): () => void {

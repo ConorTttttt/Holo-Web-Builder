@@ -12,6 +12,7 @@ import { defineConfig } from "@playwright/test";
  * - launcher: real development launcher + real conductor (spawned by the spec).
  * - persistence: Milestone 3 save/reopen/restore/images/concurrency/restart,
  *                also run inside the network namespace (no external network).
+ * - portability: Milestone 4 export/import/preview/standalone (also offline).
  */
 const PREVIEW_PORT = Number(process.env["OPENWEB_PREVIEW_PORT"] ?? 41731);
 
@@ -36,6 +37,8 @@ export default defineConfig({
     { name: "launcher", testMatch: /launcher\.spec\.ts/, workers: 1 } as never,
     // Milestone 3: private persistence through the real launcher and conductor.
     { name: "persistence", testMatch: /(persistence|transition)\.spec\.ts/, workers: 1, timeout: 240_000 } as never,
+    // Milestone 4: export, import (two installations), preview, standalone website.
+    { name: "portability", testMatch: /portability\.spec\.ts/, workers: 1, timeout: 300_000 } as never,
   ],
   webServer: {
     command: `npx vite preview --port ${PREVIEW_PORT} --strictPort`,

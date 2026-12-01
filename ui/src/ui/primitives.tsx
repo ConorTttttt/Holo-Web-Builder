@@ -61,6 +61,8 @@ const PATHS = {
   spacer: "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4",
   divider: "M3 12h18",
   check: "M5 12l5 5L20 7",
+  eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  upload: "M12 15V3M7 8l5-5 5 5M4 19h16",
   alert: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
   info: "M12 16v-4M12 8h.01M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z",
   logo: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z",
@@ -123,7 +125,7 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 }
 
 /** Accessible modal using the native <dialog> element (focus trap, Esc to close). */
-export function Dialog({ open, title, onClose, wide, children, footer }: { open: boolean; title: string; onClose: () => void; wide?: boolean; children: ReactNode; footer: ReactNode }): ReactNode {
+export function Dialog({ open, title, onClose, wide, full, children, footer }: { open: boolean; title: string; onClose: () => void; wide?: boolean; full?: boolean; children: ReactNode; footer: ReactNode }): ReactNode {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -133,7 +135,7 @@ export function Dialog({ open, title, onClose, wide, children, footer }: { open:
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} className={`ow-dialog${wide === true ? " ow-dialog--wide" : ""}`} aria-labelledby={titleId} onClose={onClose} onCancel={onClose}>
+    <dialog ref={ref} className={`ow-dialog${wide === true ? " ow-dialog--wide" : ""}${full === true ? " ow-dialog--full" : ""}`} aria-labelledby={titleId} onClose={onClose} onCancel={onClose}>
       {open ? (
         <>
           <div className="ow-dialog__header">

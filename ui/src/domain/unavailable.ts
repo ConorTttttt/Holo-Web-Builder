@@ -1,11 +1,11 @@
 /**
  * Features that do not exist yet report UNSUPPORTED, and the UI uses
  * `AVAILABILITY` to disable and label them honestly. Nothing here pretends to
- * export or publish. (Saving and images became real in Milestone 3: see
+ * publish. (Saving and images became real in Milestone 3, export and import in Milestone 4: see
  * holochain.ts. They need a connection to the local Holochain.)
  */
 import { appError, err, type Result } from "../../../shared/app-errors";
-import type { ReleaseRepository, WebsiteExporter } from "./types";
+import type { ReleaseRepository } from "./types";
 
 export interface FeatureAvailability {
   available: boolean;
@@ -14,9 +14,7 @@ export interface FeatureAvailability {
 }
 
 export const AVAILABILITY = {
-  exportWebsite: { available: false, reason: "Exporting a static website arrives in Milestone 4." },
-  exportBackup: { available: false, reason: "Exporting an editable backup arrives in Milestone 4." },
-  publish: { available: false, reason: "Publishing a release arrives in Milestone 5." },
+  publish: { available: false, reason: "Publishing is not available yet. It arrives in Milestone 5. Exporting does not publish anything." },
   deleteWebsite: { available: false, reason: "Websites cannot be removed yet. Saved history stays in your local Holochain; removing a website from this list would not erase it." },
 } as const satisfies Record<string, FeatureAvailability>;
 
@@ -25,10 +23,6 @@ export const NEEDS_CONNECTION = "Connect to your local Holochain to save. Your c
 export const IMAGES_NEED_CONNECTION = "Connect to your local Holochain to add images. Images are stored privately there.";
 
 const unsupported = <T>(): Promise<Result<T>> => Promise.resolve(err(appError("UNSUPPORTED")));
-
-export const unavailableExporter: WebsiteExporter = {
-  exportStatic: () => unsupported(),
-};
 
 export const unavailableReleaseRepository: ReleaseRepository = {
   listReleases: () => unsupported(),

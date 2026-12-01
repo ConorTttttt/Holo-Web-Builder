@@ -89,6 +89,7 @@ export interface BackupManifest {
 
 export type BackupIssue =
   | "NOT_AN_ARCHIVE"
+  | "WEBSITE_FILES_NOT_PROJECT"
   | "ARCHIVE_TOO_LARGE"
   | "TOO_MANY_FILES"
   | "UNSUPPORTED_ARCHIVE"
@@ -115,6 +116,7 @@ export type BackupIssue =
 
 export const BACKUP_ISSUE_TEXT: Readonly<Record<BackupIssue, string>> = {
   NOT_AN_ARCHIVE: "This file is not an OpenWeb Studio project backup.",
+  WEBSITE_FILES_NOT_PROJECT: "These are exported website files, which cannot be imported for editing. Choose an editable project file (.openweb) instead.",
   ARCHIVE_TOO_LARGE: `This file is larger than the ${BACKUP_LIMITS.maxArchiveBytes / MiB} MiB limit for project backups.`,
   TOO_MANY_FILES: "This file contains more files than a project backup can have.",
   UNSUPPORTED_ARCHIVE: "This file uses a ZIP feature that OpenWeb Studio does not accept (for example encryption, multiple parts or an unusual compression method).",
@@ -330,6 +332,9 @@ export async function readBackup(bytes: Uint8Array): Promise<{ ok: true } & Read
   });
   if (!dir.ok) return bad(ZIP_TO_BACKUP[dir.issue], dir.path);
 
+  // A website-files export chosen by mistake: say so plainly (still refused).
+  const names = new Set(dir.entries.map((e) => e.path));
+  if (!names.has("manifest.json") && names.has("openweb-manifest.json")) return bad("WEBSITE_FILES_NOT_PROJECT");
   // Only these names may appear at all; anything else is refused before decompression.
   const files = new Map<string, (typeof dir.entries)[number]>();
   for (const e of dir.entries) {

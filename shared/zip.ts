@@ -11,8 +11,9 @@
  * - single disk, no ZIP64, no encryption, no comment-free ambiguity tricks;
  * - methods STORED (0) and DEFLATE (8) only;
  * - every central-directory record must agree with its local header;
- * - entries must lie inside the file and must not overlap (no overlapping-entry
- *   "zip bombs"), and the central directory must end where the end record starts;
+ * - entries must tile the file exactly from byte 0 to the central directory: no
+ *   overlap (no overlapping-entry "zip bombs") and no unaccounted bytes (no
+ *   prepended stubs or hidden data); the directory must end where the end record starts;
  * - paths must be relative, normalised, printable and unique (also when compared
  *   case-insensitively), and symbolic links and special files are refused.
  * Nothing is ever written to the filesystem: entries are returned as bytes.
@@ -282,20 +283,26 @@ export function readZipDirectory(bytes: Uint8Array, limits: ZipReadLimits): { ok
       if ((lCrc !== 0 && lCrc !== crc) || (lCsize !== 0 && lCsize !== csize) || (lUsize !== 0 && lUsize !== usize)) return fail("CORRUPT", path);
     } else if (lCrc !== crc || lCsize !== csize || lUsize !== usize) return fail("CORRUPT", path);
     const dataOffset = localOffset + 30 + lNameLen + lExtraLen;
-    // A data descriptor (12-16 bytes) may follow the data; it must also lie before the directory.
-    const end = dataOffset + csize + (descriptor ? 12 : 0);
+    let end = dataOffset + csize;
+    if (end > cdOffset) return fail("CORRUPT", path);
+    // A data descriptor follows the data: 12 bytes, or 16 with its optional signature.
+    if (descriptor) end += end + 4 <= cdOffset && v.getUint32(end, true) === 0x08074b50 ? 16 : 12;
     if (end > cdOffset) return fail("CORRUPT", path);
     ranges.push([localOffset, end, path]);
     entries.push({ path, directory, method: method as 0 | 8, crc32: crc, compressedSize: csize, uncompressedSize: usize, dataOffset });
     p = next;
   }
   if (p !== eocd) return fail("CORRUPT");
-  // No two entries may share bytes, and nothing may precede the first entry
-  // (no prepended data: self-extracting stubs, polyglots).
+  // The entries must tile the file exactly, from byte 0 to the central directory:
+  // no two entries share bytes (overlapping-entry bombs), and no byte is
+  // unaccounted for (no prepended stubs, polyglots or hidden payloads between entries).
   ranges.sort((a, b) => a[0] - b[0]);
-  if (ranges.length > 0 && ranges[0]![0] !== 0) return fail("CORRUPT");
-  if (ranges.length === 0 && cdOffset !== 0) return fail("CORRUPT");
-  for (let i = 1; i < ranges.length; i++) if (ranges[i]![0] < ranges[i - 1]![1]) return fail("CORRUPT", ranges[i]![2]);
+  let at = 0;
+  for (const [start, end, path] of ranges) {
+    if (start !== at) return fail("CORRUPT", path);
+    at = end;
+  }
+  if (at !== cdOffset) return fail("CORRUPT");
   return { ok: true, entries };
 }
 

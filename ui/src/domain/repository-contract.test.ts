@@ -31,7 +31,7 @@ import type {
   Sha256Hex,
   StoredAsset,
 } from "./types";
-import { AVAILABILITY, unavailableExporter, unavailableReleaseRepository } from "./unavailable";
+import { AVAILABILITY, unavailableReleaseRepository } from "./unavailable";
 
 interface Stored {
   meta: RevisionMeta;
@@ -287,9 +287,8 @@ describe("SaveController", () => {
 });
 
 describe("features that still do not exist are labelled honestly", () => {
-  it("exporter and releases report UNSUPPORTED", async () => {
-    const e = await unavailableExporter.exportStatic(fixtureProject(), { put: async () => err(appError("UNSUPPORTED")), get: async () => err(appError("UNSUPPORTED")) });
-    expect(!e.ok && e.error.code).toBe("UNSUPPORTED");
+  // M4: the exporter is real now (export/static-site.test.ts); releases remain unavailable (M5).
+  it("releases report UNSUPPORTED", async () => {
     const rel = await unavailableReleaseRepository.listReleases("s" as never);
     expect(!rel.ok && rel.error.code).toBe("UNSUPPORTED");
   });

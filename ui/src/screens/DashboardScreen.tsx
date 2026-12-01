@@ -8,6 +8,7 @@ import type { Connection } from "../launcher/useConnection";
 import { Button, Dialog, Field, Icon, Notice } from "../ui/primitives";
 import { createTemporaryWorkspace, discardWorkspace, useTemporaryWorkspaces } from "../workspace/temporaryWorkspaces";
 import { AppHeader } from "./AppHeader";
+import { ImportDialog } from "./ImportDialog";
 import { ReconnectDialog } from "./ReconnectDialog";
 
 type SavedState = { state: "not-connected" } | { state: "loading" } | { state: "error"; error: AppError } | { state: "ready"; sites: ProjectSummary[] };
@@ -41,6 +42,7 @@ export function DashboardScreen({ connection, navigate }: { connection: Connecti
   const { saved, reload } = useSavedWebsites(connected);
   const [creating, setCreating] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [name, setName] = useState("");
   const [template, setTemplate] = useState<"blank" | "example">("example");
 
@@ -60,9 +62,21 @@ export function DashboardScreen({ connection, navigate }: { connection: Connecti
             <h1>Your websites</h1>
             <p className="ow-muted">Create a website, edit it visually, and save it privately on this computer.</p>
           </div>
-          <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
-            Create website
-          </Button>
+          <div className="ow-inline">
+            <Button
+              variant="secondary"
+              icon="upload"
+              data-testid="import-open"
+              aria-disabled={connected && saved.state === "ready" ? undefined : "true"}
+              title="Add a website from an editable project file (.openweb)"
+              onClick={() => (connected && saved.state === "ready" ? setImporting(true) : setReconnecting(connected ? false : true))}
+            >
+              Import project
+            </Button>
+            <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
+              Create website
+            </Button>
+          </div>
         </div>
 
         <section aria-labelledby="saved-heading" className="ow-section-block" aria-busy={saved.state === "loading"}>
@@ -208,6 +222,15 @@ export function DashboardScreen({ connection, navigate }: { connection: Connecti
           </label>
         </fieldset>
       </Dialog>
+      <ImportDialog
+        open={importing}
+        onClose={() => setImporting(false)}
+        existing={saved.state === "ready" ? saved.sites : []}
+        onImported={(id) => {
+          setImporting(false);
+          navigate({ name: "editor", target: { kind: "site", id } });
+        }}
+      />
       <ReconnectDialog open={reconnecting} connection={connection} onClose={() => setReconnecting(false)} />
     </div>
   );

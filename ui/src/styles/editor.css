@@ -367,3 +367,93 @@
 .ow-canvas .gjs-one-bg {
   background-color: var(--ow-color-surface);
 }
+
+/* ---- Milestone 4: website preview, export and import ----------------------- */
+.ow-dialog--full {
+  width: calc(100vw - 32px);
+  max-width: 1360px;
+}
+.ow-preview {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  overflow: auto;
+  height: min(68vh, 900px);
+  margin-top: var(--ow-space-3);
+  padding: var(--ow-space-3);
+  background: var(--ow-color-surface-sunken);
+  border: var(--ow-border);
+  border-radius: var(--ow-radius-md);
+}
+.ow-preview__frame {
+  flex: 0 0 auto;
+  max-width: none;
+  height: 100%;
+  border: 0;
+  background: var(--ow-color-surface);
+  box-shadow: var(--ow-shadow-sm);
+}
+.ow-preview__note {
+  margin-top: var(--ow-space-2);
+  font-size: var(--ow-text-sm);
+}
+.ow-format-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--ow-space-3);
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--ow-space-4);
+}
+.ow-format-choice legend {
+  margin-bottom: var(--ow-space-2);
+}
+.ow-format-card {
+  display: flex;
+  gap: var(--ow-space-3);
+  align-items: flex-start;
+  padding: var(--ow-space-4);
+  border: var(--ow-border);
+  border-radius: var(--ow-radius-md);
+  background: var(--ow-color-surface);
+  cursor: pointer;
+}
+.ow-format-card:has(input:checked) {
+  border-color: var(--ow-color-accent);
+  background: var(--ow-color-accent-soft);
+}
+.ow-format-card:has(input:focus-visible) {
+  outline: var(--ow-focus-outline);
+  outline-offset: 2px;
+}
+.ow-format-card strong {
+  display: block;
+  margin-bottom: var(--ow-space-1);
+}
+.ow-format-card input {
+  margin-top: 3px;
+}
+.ow-progress {
+  width: 100%;
+  margin: var(--ow-space-2) 0;
+}
+@media (max-width: 720px) {
+  .ow-format-choice {
+    grid-template-columns: 1fr;
+  }
+}
+/* M4: with Preview and Export in the toolbar, the canvas-width buttons show icons only
+   on narrower screens. Their names stay in the accessible name and the tooltip. */
+@media (max-width: 1600px) {
+  .ow-toolbar .ow-segmented .ow-toolbar__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}

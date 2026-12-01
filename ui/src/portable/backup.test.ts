@@ -82,6 +82,16 @@ describe("reading a backup", () => {
     expect(r.ok).toBe(true);
   });
 
+  it("recognises website files chosen by mistake and refuses them with a plain explanation", async () => {
+    const { generateStaticSite } = await import("../export/static-site.ts");
+    const { writeZip } = await import("../../../shared/zip.ts");
+    const s = await sample();
+    const site = await generateStaticSite({ name: s.name, lang: "en", project: s.project, images: s.assets });
+    if (!site.ok) throw new Error(site.issue);
+    const r = await readBackup(writeZip([...site.site.files].map(([path, data]) => ({ path, data }))));
+    expect(!r.ok && r.issue).toBe("WEBSITE_FILES_NOT_PROJECT");
+  });
+
   it("refuses an oversized file before parsing it", async () => {
     const r = await readBackup(new Uint8Array(BACKUP_LIMITS.maxArchiveBytes + 1));
     expect(!r.ok && r.issue).toBe("ARCHIVE_TOO_LARGE");

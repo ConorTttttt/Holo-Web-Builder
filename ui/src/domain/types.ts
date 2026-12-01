@@ -4,7 +4,8 @@
  * - Milestone 3: Holochain-backed ProjectRepository and AssetRepository
  *   (holochain.ts: private SiteDraft / DraftRevision / AssetBlob entries on
  *   the owner's source chain, reached through the development launcher).
- * - Milestone 2 "unavailable" adapters remain for export and releases.
+ * - Milestone 4: the static WebsiteExporter (export/exporter.ts).
+ * - Milestone 2 "unavailable" adapter remains for releases.
  * - Test doubles exist only under automated tests.
  */
 import type { Result } from "../../../shared/app-errors";
@@ -144,13 +145,31 @@ export interface ExportFile {
   bytes: number;
 }
 export interface ExportResult {
+  /** Every generated file except the manifest, sorted by path. */
   files: ExportFile[];
-  /** Canonical manifest (sorted, no timestamps, excludes itself). */
+  /** SHA-256 of the canonical manifest (sorted, no timestamps, excludes itself). */
   manifestDigest: Sha256Hex;
+  /** All files including the manifest. */
   totalBytes: number;
+  /** Image elements without a chosen picture (not exported). */
+  omittedPlaceholders: number;
+  /** Exported images without a description (alt=""). */
+  imagesWithoutDescription: number;
 }
+export interface StaticExportInput {
+  name: string;
+  /** Language of the website (BCP 47, e.g. "en"). */
+  lang: string;
+  project: ValidatedProject;
+  /** Exactly the images the project references. */
+  assets: readonly AssetRef[];
+}
+/**
+ * Milestone 4 (implemented in export/exporter.ts). The M2 placeholder took only
+ * the project; a real website also needs its title, language and image references.
+ */
 export interface WebsiteExporter {
-  exportStatic(project: ValidatedProject, assets: AssetRepository): Promise<Result<{ result: ExportResult; contents: Map<string, Uint8Array> }>>;
+  exportStatic(input: StaticExportInput, assets: AssetRepository): Promise<Result<{ result: ExportResult; contents: Map<string, Uint8Array> }>>;
 }
 
 export interface ReleaseMetadata {
