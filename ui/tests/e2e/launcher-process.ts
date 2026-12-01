@@ -39,6 +39,11 @@ export class LauncherProcess {
     child.stderr.on("data", (c: Buffer) => this.lines.push(`stderr: ${c.toString("utf8").trim()}`));
   }
 
+  /** Wrap a launcher process spawned elsewhere (e.g. the M4 launcher from a worktree). */
+  static attach(child: ChildProcessWithoutNullStreams, stateDirAbs: string): LauncherProcess {
+    return new LauncherProcess(child, stateDirAbs);
+  }
+
   static newStateDir(): string {
     return `.dev/t/${randomBytes(3).toString("hex")}`;
   }
