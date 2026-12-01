@@ -33,7 +33,10 @@ function run(body: string, root?: string, env: Record<string, string> = {}): Run
   }
   const script = path.join(dir, "v.sh");
   writeFileSync(script, `set -uo pipefail\ncd "${dir}"\nVERIFY_NAME=t VERIFY_LOG_ROOT=logs source "${harness}"\n${body}\n`);
-  const r = spawnSync("bash", [script], { encoding: "utf8", env: { ...process.env, ...env } });
+  // Never inherit the harness settings of an enclosing verification run (verify-m5.sh runs
+  // this test with VERIFY_REQUIRE_CLEAN=1, which would refuse these throwaway repos).
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("VERIFY_")));
+  const r = spawnSync("bash", [script], { encoding: "utf8", env: { ...inherited, ...env } });
   const latest = path.join(dir, "logs/t/LATEST");
   const runDir = existsSync(latest) ? path.join(dir, "logs/t", readFileSync(latest, "utf8").trim()) : "";
   const read = (f: string): string => (runDir !== "" && existsSync(path.join(runDir, f)) ? readFileSync(path.join(runDir, f), "utf8") : "");
