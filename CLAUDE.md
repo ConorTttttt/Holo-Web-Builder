@@ -8,8 +8,18 @@
 - Open decisions are never Claude's to make: audience, licence (Apache-2.0 vs AGPL-3.0,
   CAL-1.0 obligations), governance, hosting, pricing, packaging, identity recovery,
   collaboration. Do not add a LICENSE file.
-- Never push, add remotes, publish, deploy or spend money. Never submit the upstream
-  drafts in `docs/upstream-drafts/`, or contact upstream, without owner approval.
+- **Shared policy:** `AGENTS.md` is the common instruction set for every agent (branching,
+  GitHub synchronisation, security, DNA preservation). It is authoritative; this file adds
+  Claude-specific and project-specific detail only. If they conflict, `AGENTS.md` and the
+  most recent owner instruction win.
+- **GitHub synchronisation is a standing requirement** (AGENTS.md §5): at session start
+  fetch and review `origin`; during work push security-checked checkpoints to your own
+  branch; at session end verify, commit, push and report the remote commit hash.
+  Pushing to the private `origin` development branches is authorised. Never force-push,
+  never push to `main` directly, never make the repo public, publish, deploy or spend money.
+- Unsent upstream security-disclosure drafts are **local-only and never committed or
+  pushed** (`docs/upstream-drafts/` and `docs/security/advisory-assessment.md` are
+  git-ignored). Never submit them or contact upstream without owner approval.
 
 ## Host protection (shared machine)
 - Do not kill processes you did not start, use sudo, change system config, run global
@@ -191,7 +201,7 @@ nix develop -c cargo fmt --all -- --check
 ## Known limitations
 - The conductor binary's iroh endpoint (kitsune2 0.5.1 / iroh 1.1.0) binds UDP on all
   interfaces (no option). Use the namespace for strict isolation. Its QUIC library
-  `noq-proto` 1.2.0 has likely remote DoS flaws (docs/security/advisory-assessment.md):
+  `noq-proto` 1.2.0 has likely remote DoS flaws (local-only assessment, not in the repo):
   never expose the conductor to untrusted networks.
 - Clippy must stay at 0 warnings (the scaffold placeholders were removed in M3).
 - One launcher session at a time; a page reload ends it (reconnect in place keeps edits).

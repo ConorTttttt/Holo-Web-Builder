@@ -1,0 +1,31 @@
+# Agent handoff
+
+One block per assignment. Update when you start, pause and finish. Keep it short.
+
+## Template
+- **Assignment / agent / branch:**
+- **Scope and files/components:**
+- **Progress / tests run:**
+- **Outstanding / blockers:**
+- **Commits / PRs:**
+
+## Active
+
+### GitHub synchronisation and collaboration workflow
+- **Agent / branch:** Claude Code / `claude/github-sync-docs`
+- **Scope:** `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `.gitignore`, `docs/ci-plan.md`,
+  this file and `docs/DEVELOPMENT_STATUS.md`. No product code, no DNA changes.
+- **Progress:** M3–M6 branches and milestone tags published as sanitised copies; docs written.
+  Checks run: history-wide secret/artifact scan; tree diff against originals. No product
+  tests run (docs only).
+- **Outstanding:** owner review; decide whether and when to open PRs into `main`; enable
+  branch protection (see `docs/ci-plan.md`); decide how the local checkout adopts the
+  sanitised history (below).
+- **Blockers / notes:**
+  - The local checkout `/mnt/holochain/openweb-studio` still has the original (unsanitised)
+    commits. Do **not** push its branches. Future work should branch from `origin/*`.
+    Convert it by fetching `origin` and checking out new branches from the published
+    refs; keep the old branches until the owner approves deleting them.
+  - Residual mentions of an unreported dependency advisory remain as summaries in several
+    reports (M4–M6, `CLAUDE.md`, `docs/security/known-limitations.md`). Owner to decide
+    whether to redact further.

@@ -40,3 +40,7 @@
 
 # Representative synthetic release fixtures (M5): website files ZIPs are committed on purpose.
 !/ui/tests/fixtures/verification/*.zip
+
+# Unsent security-disclosure material: local only, never commit or push
+/docs/upstream-drafts/
+/docs/security/advisory-assessment.md
