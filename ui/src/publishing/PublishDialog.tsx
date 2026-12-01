@@ -45,6 +45,7 @@ export function PublishDialog({
   repo,
   assets,
   onPublished,
+  onReconnect,
 }: {
   open: boolean;
   onClose: () => void;
@@ -53,6 +54,8 @@ export function PublishDialog({
   repo: ProjectRepository;
   assets: AssetRepository;
   onPublished: (p: Published) => void;
+  /** Opens the app's reconnect dialog (this window's launcher session ended). */
+  onReconnect: () => void;
 }): ReactNode {
   const [phase, setPhase] = useState<Phase>({ p: "loading" });
   const [revisions, setRevisions] = useState<RevisionMeta[]>([]);
@@ -145,15 +148,23 @@ export function PublishDialog({
           </>
         );
       case "error": {
-        const retrySame = phase.error.code === "PUBLISH_OUTCOME_UNKNOWN" && phase.prepared !== null && phase.opId !== null;
+        const session = phase.error.code === "SESSION_EXPIRED" || phase.error.code === "SESSION_REQUIRED";
+        // Retrying the SAME reviewed confirmation and op id is safe: the launcher binds it to
+        // the reviewed values and the zome replays or refuses (never records twice).
+        const retrySame = (phase.error.code === "PUBLISH_OUTCOME_UNKNOWN" || session) && phase.prepared !== null && phase.opId !== null;
         return (
           <>
             <Button variant="secondary" onClick={onClose} data-testid="publish-close">
               Close
             </Button>
+            {session ? (
+              <Button variant="secondary" onClick={onReconnect} data-testid="publish-reconnect">
+                Reconnect
+              </Button>
+            ) : null}
             {retrySame ? (
               <Button variant="primary" data-testid="publish-retry" onClick={() => void record(phase.prepared as PreparedPublicationDto, phase.opId as string)}>
-                Check and try again
+                {session ? "Try again" : "Check and try again"}
               </Button>
             ) : (
               <Button variant="primary" data-testid="publish-review-again" onClick={() => void review()}>
@@ -278,7 +289,7 @@ function SelectStep(props: {
         ) : (
           <ol className="ow-publish__releases">
             {releases.map((r, i) => (
-              <li key={r.release} data-testid="release-item">
+              <li key={r.release} data-testid="release-item" data-release={r.release} data-receipts={r.peerReceipts ?? ""}>
                 <div>
                   <strong>{i === 0 ? "Latest release known to this computer" : "Earlier release"}</strong> · recorded {when(r.committedAt)}
                 </div>
@@ -332,7 +343,7 @@ function ReviewStep({ prepared, understood, setUnderstood, recording }: { prepar
         <dt>Public website</dt>
         <dd data-testid="review-public-site">{prepared.publicSite === null ? "A new public website identity will be created." : <>Existing public website <span className="ow-mono">{short(prepared.publicSite)}</span></>}</dd>
         <dt>Replaces</dt>
-        <dd>{prepared.previousRelease === null ? "Nothing: this is the first release." : <>Release <span className="ow-mono">{short(prepared.previousRelease)}</span> (it stays in the history and is never changed)</>}</dd>
+        <dd data-testid="review-replaces">{prepared.previousRelease === null ? "Nothing: this is the first release." : <>Release <span className="ow-mono">{short(prepared.previousRelease)}</span> (it stays in the history and is never changed)</>}</dd>
         <dt>Signed by</dt>
         <dd>
           Your publishing key <span className="ow-mono">{short(prepared.publisher)}</span>
@@ -389,7 +400,9 @@ function DoneStep({ result, prepared, receipts }: { result: PublishResultDto; pr
         <dt>Publishing network</dt>
         <dd className="ow-mono">{prepared.publishingDna}</dd>
         <dt>Publisher key</dt>
-        <dd className="ow-mono">{prepared.publisher}</dd>
+        <dd className="ow-mono" data-testid="done-publisher">
+          {prepared.publisher}
+        </dd>
       </dl>
       <p className="ow-muted">Share the release, public website and network values with anyone who wants to check website files independently.</p>
     </div>

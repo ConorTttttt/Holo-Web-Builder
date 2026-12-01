@@ -596,6 +596,7 @@ function EditorLoaded({ initial, connection, navigate, onConverted }: { initial:
         unsaved={unsaved || controller.hasUnconfirmedSave}
         repo={repo}
         assets={assetRepo}
+        onReconnect={() => setReconnecting(true)}
         onPublished={(p) => {
           setLastRelease(p);
           say("success", "Release recorded on this computer. Your website is not hosted yet.");
