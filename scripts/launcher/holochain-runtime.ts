@@ -26,7 +26,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { appError, classifyError, formatForLog, type AppError, type Operation, type Result } from "../../shared/app-errors.ts";
-import type { ConductorState, PingResult } from "../../shared/launcher-api.ts";
+import type { ConductorState, PingResult, PublishingState } from "../../shared/launcher-api.ts";
 import {
   LOOPBACK,
   freePort,
@@ -64,6 +64,27 @@ export const ZOME_FUNCTIONS = [
   "get_asset",
 ] as const;
 export type ZomeFn = (typeof ZOME_FUNCTIONS)[number];
+/** Website functions the PUBLISHING flow may use: reads only (the website stays read-only). */
+export const WEBSITE_READ_FUNCTIONS = ["get_site", "load_revision", "get_asset"] as const satisfies readonly ZomeFn[];
+export type WebsiteReadFn = (typeof WEBSITE_READ_FUNCTIONS)[number];
+
+// ---- Milestone 5: the separate publishing app (ADR 0014) ----
+export const PUB_APP_ID = "openweb_publishing";
+const PUB_ROLE = "publishing";
+const PUB_ZOME = "publishing";
+export const PUB_GRANT_TAG = "openweb-dev-launcher-publishing";
+/** The ONLY publishing functions the publishing session grant allows. */
+export const PUBLISHING_FUNCTIONS = ["publish", "my_publication", "get_release", "site_info", "site_history", "release_receipts"] as const;
+export type PublishingFn = (typeof PUBLISHING_FUNCTIONS)[number];
+export const ALLOWED_PUBLISHING_FUNCTIONS: ReadonlyArray<readonly [string, string]> = PUBLISHING_FUNCTIONS.map((f) => [PUB_ZOME, f] as const);
+/** Seeds: "openweb-publishing-local-<hex>" (default, private) or "openweb-publishing-test-<hex>" (configured). */
+export const PUB_SEED_PATTERN = /^openweb-publishing-(local|test)-[0-9a-f]{32}$/;
+
+interface PublishingRecord {
+  /** Publishing DNA bundle hash this directory's publishing app was installed from. */
+  publishingDnaHash: string;
+  networkSeed: string;
+}
 export const ALLOWED_FUNCTIONS: ReadonlyArray<readonly [string, string]> = ZOME_FUNCTIONS.map((f) => [ZOME, f] as const);
 
 interface PersistentState {
@@ -86,6 +107,18 @@ interface PidRecord {
 }
 
 export type Logger = (line: string) => void;
+
+export interface PublishingOptions {
+  /** "disabled": the publishing app is disabled (never uninstalled); the editor is unaffected. */
+  mode: "enabled" | "disabled";
+  happ: string;
+  /** Bundle hash of the publishing DNA (recorded in publishing.json). */
+  dnaHash: string;
+  /** An explicitly configured synthetic TEST network seed; otherwise a private local seed. */
+  testNetworkSeed?: string;
+  /** Use this project-owned loopback bootstrap/relay instead of starting one (tests only). */
+  bootstrapUrl?: string;
+}
 
 /** `revoked_at` is `null` (msgpack None) or absent when a grant is still active. */
 const isUnrevoked = (revokedAt: unknown): boolean => revokedAt === undefined || revokedAt === null;
@@ -114,12 +147,20 @@ export class HolochainRuntime {
   private grantHash: ActionHash | null = null;
   private agent: AgentPubKey | null = null;
   readonly dnaHash: string;
+  // Publishing (Milestone 5).
+  publishingState: PublishingState = "starting";
+  publishingNetwork: "local-only" | "test-network" = "local-only";
+  private pubApp: AppWebsocket | null = null;
+  private pubCellId: CellId | null = null;
+  private pubGrantHash: ActionHash | null = null;
+  private readonly pubOpts: PublishingOptions;
 
-  constructor(opts: { dir: string; happ: string; dnaHash: string; log: Logger }) {
+  constructor(opts: { dir: string; happ: string; dnaHash: string; log: Logger; publishing?: PublishingOptions }) {
     this.dir = opts.dir;
     this.happ = opts.happ;
     this.dnaHash = opts.dnaHash;
     this.log = opts.log;
+    this.pubOpts = opts.publishing ?? { mode: "disabled", happ: "", dnaHash: "" };
   }
 
   private get pidFile(): string {
@@ -212,10 +253,16 @@ export class HolochainRuntime {
     await this.reapStaleProcesses();
     const { networkSeed } = this.persistentState(); // throws DnaMismatchError before anything starts
 
-    const bootstrapPort = await freePort();
-    this.bootstrap = startBootstrap(this.dir, bootstrapPort, await freePort());
-    await waitForTcp(bootstrapPort, 20_000);
-    const localNet = `http://${LOOPBACK}:${bootstrapPort}`;
+    let localNet: string;
+    if (this.pubOpts.bootstrapUrl !== undefined) {
+      // A test-owned loopback bootstrap shared by several launchers (validated by main.ts).
+      localNet = this.pubOpts.bootstrapUrl;
+    } else {
+      const bootstrapPort = await freePort();
+      this.bootstrap = startBootstrap(this.dir, bootstrapPort, await freePort());
+      await waitForTcp(bootstrapPort, 20_000);
+      localNet = `http://${LOOPBACK}:${bootstrapPort}`;
+    }
 
     const adminPort = await freePort();
     const paths = writeConductorConfig({ dir: path.join(this.dir, "c"), adminPort, adminOrigin: ADMIN_ORIGIN, bootstrapUrl: localNet, relayUrl: localNet });
@@ -267,16 +314,132 @@ export class HolochainRuntime {
     this.app = await AppWebsocket.connect({ url: new URL(`ws://${LOOPBACK}:${appPort}`), token, wsClientOptions: { origin: APP_ORIGIN }, defaultTimeout: 30_000 });
     this.state = "running";
     this.log(`conductor running; signing capability limited to ${ALLOWED_FUNCTIONS.map(([z, f]) => `${z}.${f}`).join(", ")}`);
+    // Publishing never blocks or breaks the editor: any failure leaves it "unavailable".
+    try {
+      await this.startPublishing();
+    } catch (e) {
+      this.publishingState = "unavailable";
+      this.log(`publishing unavailable: ${formatForLog(classifyError(e, "admin.install_publishing"))}`);
+    }
+  }
+
+  /** publishing.json binds this directory's publishing app to one DNA and one network seed. */
+  private publishingRecord(): PublishingRecord | "mismatch" {
+    const p = path.join(this.dir, "publishing.json");
+    const wanted = this.pubOpts.testNetworkSeed;
+    if (existsSync(p)) {
+      const r = JSON.parse(readFileSync(p, "utf8")) as Partial<PublishingRecord>;
+      if (r.publishingDnaHash !== this.pubOpts.dnaHash || typeof r.networkSeed !== "string" || !PUB_SEED_PATTERN.test(r.networkSeed)) return "mismatch";
+      if (wanted !== undefined && wanted !== r.networkSeed) return "mismatch";
+      return { publishingDnaHash: r.publishingDnaHash, networkSeed: r.networkSeed };
+    }
+    // Written BEFORE installing, so an interrupted install resumes with the same seed.
+    const rec: PublishingRecord = { publishingDnaHash: this.pubOpts.dnaHash, networkSeed: wanted ?? `openweb-publishing-local-${randomBytes(16).toString("hex")}` };
+    writeFileSync(p, JSON.stringify(rec, null, 2) + "\n", { mode: 0o600 });
+    return rec;
+  }
+
+  /**
+   * Install (additively, same agent), enable and grant the publishing app. Never
+   * uninstalls anything: in holochain 0.7.1 uninstalling an app DELETES its databases.
+   * Idempotent: safe after an interrupted install, a crash or a repeated start.
+   */
+  private async startPublishing(): Promise<void> {
+    if (this.admin === null || this.agent === null) throw new Error("not running");
+    const admin = this.admin;
+    const installed = async (): Promise<boolean> => (await admin.listApps({})).some((a) => a.installed_app_id === PUB_APP_ID);
+    if (this.pubOpts.mode === "disabled") {
+      if (await installed()) await admin.disableApp({ installed_app_id: PUB_APP_ID });
+      this.publishingState = "disabled";
+      this.log("publishing app disabled by configuration (not uninstalled; data kept)");
+      return;
+    }
+    const rec = this.publishingRecord();
+    if (rec === "mismatch") {
+      this.publishingState = "unavailable";
+      this.log("publishing unavailable: this data directory's publishing app belongs to another publishing DNA or network (nothing was changed)");
+      return;
+    }
+    this.publishingNetwork = rec.networkSeed.startsWith("openweb-publishing-test-") ? "test-network" : "local-only";
+    if (!(await installed())) {
+      try {
+        await admin.installApp({ source: { type: "path", value: this.pubOpts.happ }, agent_key: this.agent, installed_app_id: PUB_APP_ID, network_seed: rec.networkSeed });
+        this.log(`installed the publishing app alongside the website app (same agent; ${this.publishingNetwork} network)`);
+      } catch (e) {
+        // An ambiguous failure may still have installed it: check, never retry blindly.
+        if (!(await installed())) throw e;
+        this.log("publishing app install reported an error but the app is present; continuing");
+      }
+    }
+    await admin.enableApp({ installed_app_id: PUB_APP_ID });
+    const info = (await admin.listApps({})).find((a) => a.installed_app_id === PUB_APP_ID);
+    const cell = info?.cell_info[PUB_ROLE]?.[0];
+    if (cell === undefined || cell.type !== "provisioned") throw new Error("publishing cell not found");
+    if (info === undefined || encodeHashToBase64(info.agent_pub_key) !== encodeHashToBase64(this.agent)) {
+      this.publishingState = "unavailable";
+      this.log("publishing unavailable: the publishing app belongs to another agent (nothing was changed)");
+      return;
+    }
+    this.pubCellId = cell.value.cell_id;
+    await this.revokeStaleGrants(PUB_APP_ID, PUB_GRANT_TAG);
+    const [keyPair, signingKey] = await generateSigningKeyPair();
+    const capSecret = await randomCapSecret();
+    this.pubGrantHash = await admin.grantZomeCallCapability({
+      cell_id: this.pubCellId,
+      cap_grant: {
+        tag: PUB_GRANT_TAG,
+        grant: { functions: { type: "listed", value: ALLOWED_PUBLISHING_FUNCTIONS.map(([z, f]) => [z, f] as [string, string]) } },
+        constraint: { type: "assigned", value: { secret: capSecret, assignees: [signingKey] } },
+      },
+    });
+    setSigningCredentials(this.pubCellId, { capSecret, keyPair, signingKey });
+    const { port } = await admin.attachAppInterface({ allowed_origins: APP_ORIGIN, installed_app_id: PUB_APP_ID });
+    const { token } = await admin.issueAppAuthenticationToken({ installed_app_id: PUB_APP_ID, single_use: true, expiry_seconds: 30 });
+    this.pubApp = await AppWebsocket.connect({ url: new URL(`ws://${LOOPBACK}:${port}`), token, wsClientOptions: { origin: APP_ORIGIN }, defaultTimeout: 30_000 });
+    this.publishingState = "running";
+    this.log(`publishing running; signing capability limited to ${ALLOWED_PUBLISHING_FUNCTIONS.map(([z, f]) => `${z}.${f}`).join(", ")}`);
+  }
+
+  /** Publishing cell DNA hash (the publishing network identity), if running. */
+  publishingDna(): string | null {
+    return this.pubCellId === null ? null : encodeHashToBase64(this.pubCellId[0]);
+  }
+
+  /** The agent key (base64), public information. */
+  agentKey(): string | null {
+    return this.agent === null ? null : encodeHashToBase64(this.agent);
+  }
+
+  /** Call one allowlisted publishing function (closed union; never request data). */
+  async callPublishing<T>(fn: PublishingFn, payload: unknown, operation: Operation, timeoutMs = 30_000): Promise<Result<T>> {
+    if (!PUBLISHING_FUNCTIONS.includes(fn)) return { ok: false, error: appError("CAPABILITY_REJECTED", { operation }) };
+    if (this.publishingState !== "running" || this.pubApp === null || this.state !== "running") {
+      return { ok: false, error: appError(this.state === "starting" || this.publishingState === "starting" ? "CONDUCTOR_STARTING" : "PUBLISHING_UNAVAILABLE", { operation }) };
+    }
+    try {
+      const value = (await this.pubApp.callZome({ role_name: PUB_ROLE, zome_name: PUB_ZOME, fn_name: fn, payload }, timeoutMs)) as T;
+      return { ok: true, value };
+    } catch (e) {
+      const error = classifyError(e, operation);
+      this.log(`${fn} failed: ${formatForLog(error)}`);
+      return { ok: false, error };
+    }
+  }
+
+  /** Website READ for the publishing flow (the website cell is never written by publishing). */
+  async readWebsite<T>(fn: WebsiteReadFn, payload: unknown, operation: Operation): Promise<Result<T>> {
+    if (!(WEBSITE_READ_FUNCTIONS as readonly string[]).includes(fn)) return { ok: false, error: appError("CAPABILITY_REJECTED", { operation }) };
+    return this.call<T>(fn, payload, operation);
   }
 
   /** Revoke launcher grants left behind by a previous run that did not shut down cleanly. */
-  private async revokeStaleGrants(): Promise<void> {
+  private async revokeStaleGrants(appId: string = APP_ID, tag: string = GRANT_TAG): Promise<void> {
     if (this.admin === null || this.cellId === null) return;
-    const grants = await this.admin.listCapabilityGrants({ installed_app_id: APP_ID, include_revoked: false });
+    const grants = await this.admin.listCapabilityGrants({ installed_app_id: appId, include_revoked: false });
     let n = 0;
     for (const [cellId, infos] of grants) {
       for (const g of infos) {
-        if (g.cap_grant.tag === GRANT_TAG && isUnrevoked(g.revoked_at)) {
+        if (g.cap_grant.tag === tag && isUnrevoked(g.revoked_at)) {
           await this.admin.revokeZomeCallCapability({ action_hash: g.action_hash, cell_id: cellId });
           n++;
         }
@@ -352,7 +515,21 @@ export class HolochainRuntime {
         this.log(`signing capability revocation failed: ${formatForLog(classifyError(e, "admin.revoke"))}`);
       }
     }
+    if (this.admin !== null && this.pubGrantHash !== null && this.pubCellId !== null && prev === "running") {
+      try {
+        await this.admin.revokeZomeCallCapability({ action_hash: this.pubGrantHash, cell_id: this.pubCellId });
+        const left = (await this.admin.listCapabilityGrants({ installed_app_id: PUB_APP_ID, include_revoked: false }))
+          .flatMap(([, infos]) => infos)
+          .filter((g) => g.cap_grant.tag === PUB_GRANT_TAG && isUnrevoked(g.revoked_at)).length;
+        this.log(left === 0 ? "publishing signing capability revoked" : "publishing signing capability revocation could not be verified");
+        revoked = revoked && left === 0;
+      } catch (e) {
+        revoked = false;
+        this.log(`publishing capability revocation failed: ${formatForLog(classifyError(e, "admin.revoke"))}`);
+      }
+    }
     try {
+      if (this.pubApp?.client instanceof WsClient) await this.pubApp.client.close();
       if (this.app?.client instanceof WsClient) await this.app.client.close();
       await this.admin?.client.close();
     } catch {
@@ -362,8 +539,11 @@ export class HolochainRuntime {
     if (this.bootstrap !== null) await stopManaged(this.bootstrap);
     rmSync(this.pidFile, { force: true });
     this.app = null;
+    this.pubApp = null;
     this.admin = null;
     this.grantHash = null;
+    this.pubGrantHash = null;
+    if (this.publishingState === "running") this.publishingState = "starting";
     return { revoked };
   }
 

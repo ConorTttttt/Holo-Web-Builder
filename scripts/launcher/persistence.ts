@@ -225,7 +225,12 @@ export function httpStatusFor(code: AppErrorCode): number {
       return 404;
     case "STALE_REVISION":
     case "CONFLICT":
+    case "STALE_RELEASE":
+    case "SITE_MISMATCH":
+    case "OP_ID_CONFLICT":
       return 409;
+    case "CONFIRMATION_EXPIRED":
+      return 410;
     case "OVERSIZED":
       return 413;
     case "UNSUPPORTED_MEDIA":
@@ -234,9 +239,11 @@ export function httpStatusFor(code: AppErrorCode): number {
       return 422;
     case "CONDUCTOR_UNAVAILABLE":
     case "CONDUCTOR_STARTING":
+    case "PUBLISHING_UNAVAILABLE":
       return 503;
     case "TIMEOUT":
     case "SAVE_OUTCOME_UNKNOWN":
+    case "PUBLISH_OUTCOME_UNKNOWN":
       return 504;
     default:
       return 502;

@@ -32,12 +32,15 @@ import { dnaHashOf, onShutdown } from "../lib/dev-runtime.ts";
 import { admit, bearerToken, launcherOrigin, resolveStatic } from "./http-guard.ts";
 import { ALLOWED_FUNCTIONS, DnaMismatchError, HolochainRuntime } from "./holochain-runtime.ts";
 import { httpStatusFor, isPersistencePath, PERSISTENCE_HANDLERS } from "./persistence.ts";
+import { ConfirmationStore, isPublishingPath, PUBLISHING_HANDLERS } from "./publishing.ts";
 import { SESSION_IDLE_MS, SessionStore } from "./sessions.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const UI_DIST = path.join(ROOT, "ui", "dist");
 const HAPP = path.join(ROOT, "workdir", "openweb_studio.happ");
 const DNA = path.join(ROOT, "dnas", "site_builder", "workdir", "site_builder.dna");
+const PUB_HAPP = path.join(ROOT, "workdir", "publishing", "openweb_publishing.happ");
+const PUB_DNA = path.join(ROOT, "dnas", "publishing", "workdir", "openweb_publishing.dna");
 const DEV_DIR = path.join(ROOT, ".dev");
 
 /**
@@ -64,6 +67,35 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".json": "application/json",
   ".txt": "text/plain; charset=utf-8",
 };
+
+/**
+ * Publishing options (Milestone 5). Defaults: enabled, on a PRIVATE local-only network
+ * seed (no other agent is ever reached). `--publishing-network <seed>` joins an explicitly
+ * configured synthetic TEST network ("openweb-publishing-test-<32 hex>") and
+ * `--bootstrap-url` uses a project-owned loopback bootstrap shared by several launchers.
+ * Public bootstrap/relay services are refused.
+ */
+function parsePublishing(argv: string[]): { mode: "enabled" | "disabled"; testNetworkSeed?: string; bootstrapUrl?: string } {
+  const val = (flag: string): string | undefined => {
+    const i = argv.indexOf(flag);
+    return i === -1 ? undefined : argv[i + 1];
+  };
+  const mode = val("--publishing");
+  if (mode !== undefined && mode !== "enabled" && mode !== "disabled") throw new Error("--publishing must be enabled or disabled");
+  const seed = val("--publishing-network");
+  if (seed !== undefined && !/^openweb-publishing-test-[0-9a-f]{32}$/.test(seed)) throw new Error("--publishing-network must be openweb-publishing-test-<32 hex> (synthetic test networks only)");
+  const boot = val("--bootstrap-url");
+  if (boot !== undefined) {
+    let u: URL;
+    try {
+      u = new URL(boot);
+    } catch {
+      throw new Error("--bootstrap-url must be a loopback http URL");
+    }
+    if (u.protocol !== "http:" || u.hostname !== "127.0.0.1" || u.pathname !== "/" || u.search !== "" || u.username !== "") throw new Error("--bootstrap-url must be a loopback http URL");
+  }
+  return { mode: mode === "disabled" ? "disabled" : "enabled", ...(seed !== undefined ? { testNetworkSeed: seed } : {}), ...(boot !== undefined ? { bootstrapUrl: boot.replace(/\/$/, "") } : {}) };
+}
 
 function parsePort(argv: string[]): number {
   const i = argv.indexOf("--port");
@@ -92,7 +124,10 @@ function snapshotDist(): Set<string> {
 async function main(): Promise<void> {
   if (!existsSync(path.join(UI_DIST, "index.html"))) throw new Error("ui/dist is missing: run `npm run build --workspace ui`");
   if (!existsSync(HAPP) || !existsSync(DNA)) throw new Error("workdir/openweb_studio.happ is missing: run `npm run build:happ`");
+  if (!existsSync(PUB_HAPP) || !existsSync(PUB_DNA)) throw new Error("workdir/publishing/openweb_publishing.happ is missing: run `npm run build:happ`");
   const dnaHash = dnaHashOf(DNA);
+  const pubDnaHash = dnaHashOf(PUB_DNA);
+  const pubOpts = parsePublishing(process.argv);
   const STATE_DIR = parseStateDir(process.argv, dnaHash);
   mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
   const logFile = path.join(STATE_DIR, "launcher.log");
@@ -105,7 +140,8 @@ async function main(): Promise<void> {
 
   const files = snapshotDist();
   const sessions = new SessionStore();
-  const runtime = new HolochainRuntime({ dir: STATE_DIR, happ: HAPP, dnaHash, log });
+  const runtime = new HolochainRuntime({ dir: STATE_DIR, happ: HAPP, dnaHash, log, publishing: { ...pubOpts, happ: PUB_HAPP, dnaHash: pubDnaHash } });
+  const confirmations = new ConfirmationStore();
   log(`application data format (DNA) ${dnaHash}; data directory ${path.relative(ROOT, STATE_DIR)}`);
   if (existsSync(path.join(DEV_DIR, "launcher")) && path.join(DEV_DIR, "launcher") !== STATE_DIR) {
     log("note: .dev/launcher holds Milestone 2 development data for the previous DNA; it is preserved and not used");
@@ -153,6 +189,7 @@ async function main(): Promise<void> {
     allowedFunctions: ALLOWED_FUNCTIONS.map(([z, f]) => `${z}.${f}`),
     projectPersistence: "holochain-private",
     dnaHash,
+    publishing: { state: runtime.publishingState, network: runtime.publishingNetwork, publishingDna: runtime.publishingDna() },
   });
 
   async function handleApi(req: IncomingMessage, res: ServerResponse, urlPath: string): Promise<void> {
@@ -208,6 +245,14 @@ async function main(): Promise<void> {
         sendJson(res, 200, { ok: true, value: null });
         return;
       default: {
+        // Publishing: a separate fixed table; it can only READ the website cell.
+        const pub = isPublishingPath(urlPath) ? PUBLISHING_HANDLERS[urlPath] : undefined;
+        if (pub !== undefined) {
+          const r = await pub(runtime, body, confirmations);
+          if (r.ok) sendJson(res, 200, r);
+          else sendError(res, httpStatusFor(r.error.code), r.error);
+          return;
+        }
         // Persistence: a fixed table of typed endpoints, one zome function each.
         const handler = isPersistencePath(urlPath) ? PERSISTENCE_HANDLERS[urlPath] : undefined;
         if (handler === undefined) {
@@ -324,6 +369,6 @@ async function main(): Promise<void> {
 
 main().catch((e: unknown) => {
   // Startup configuration errors are our own fixed strings, not conductor output.
-  console.error(`LAUNCHER ERROR: ${e instanceof Error && /^(ui\/dist|workdir|--port|--state-dir)/.test(e.message) ? e.message : formatForLog(classifyError(e, "launcher.status"))}`);
+  console.error(`LAUNCHER ERROR: ${e instanceof Error && /^(ui\/dist|workdir|--port|--state-dir|--publishing|--bootstrap-url)/.test(e.message) ? e.message : formatForLog(classifyError(e, "launcher.status"))}`);
   process.exit(1);
 });

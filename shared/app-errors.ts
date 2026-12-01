@@ -41,6 +41,14 @@ export const APP_ERROR_CODES = [
   "SAVE_OUTCOME_UNKNOWN",
   "UNSUPPORTED_MEDIA",
   "DNA_MISMATCH",
+  // Milestone 5: publishing.
+  "PUBLISHING_UNAVAILABLE",
+  "STALE_RELEASE",
+  "SITE_MISMATCH",
+  "OP_ID_CONFLICT",
+  "PUBLISH_OUTCOME_UNKNOWN",
+  "CONFIRMATION_EXPIRED",
+  "NOT_SAVED",
 ] as const;
 export type AppErrorCode = (typeof APP_ERROR_CODES)[number];
 
@@ -97,6 +105,31 @@ export const ERROR_CATALOGUE: Readonly<Record<AppErrorCode, CatalogueEntry>> = {
     message: "The local data folder belongs to a different version of the application data format. Nothing was changed.",
     retryable: false,
   },
+  PUBLISHING_UNAVAILABLE: {
+    message: "Publishing is not available right now. Your websites are safe and you can keep editing and saving.",
+    retryable: true,
+  },
+  STALE_RELEASE: {
+    message: "A newer release of this website was recorded after you reviewed it. Nothing was published. Review the release again.",
+    retryable: false,
+  },
+  SITE_MISMATCH: {
+    message: "The public website this would be released under changed after your review. Nothing was published. Review the release again.",
+    retryable: false,
+  },
+  OP_ID_CONFLICT: {
+    message: "This publication request conflicts with an earlier one. Nothing was published. Review the release again.",
+    retryable: false,
+  },
+  PUBLISH_OUTCOME_UNKNOWN: {
+    message: "OpenWeb Studio could not confirm whether the release was recorded. Trying again will check first and never record it twice.",
+    retryable: true,
+  },
+  CONFIRMATION_EXPIRED: {
+    message: "This review has expired. Nothing was published. Review the release again.",
+    retryable: false,
+  },
+  NOT_SAVED: { message: "Only saved versions can be published. Save your website first.", retryable: false },
 };
 
 /** Operations that may appear in diagnostics (allowlist). */
@@ -128,6 +161,18 @@ export const OPERATIONS = [
   "project.save",
   "asset.put",
   "asset.get",
+  // Milestone 5: publishing.
+  "admin.install_publishing",
+  "zome.publish",
+  "zome.my_publication",
+  "zome.get_release",
+  "zome.site_info",
+  "zome.site_history",
+  "zome.release_receipts",
+  "publish.prepare",
+  "publish.confirm",
+  "publish.state",
+  "verify.evidence",
 ] as const;
 export type Operation = (typeof OPERATIONS)[number];
 
@@ -271,6 +316,9 @@ export function classifyError(e: unknown, operation: Operation): AppError {
   // Guest error prefixes from our coordinator (docs/schema.md). Only the code is
   // taken from the message; its text is never copied.
   if (/\bSTALE:/.test(msg)) return appError("STALE_REVISION", diag);
+  if (/\bSTALE_RELEASE:/.test(msg)) return appError("STALE_RELEASE", diag);
+  if (/\bSITE_MISMATCH:/.test(msg)) return appError("SITE_MISMATCH", diag);
+  if (/\bOP_ID_CONFLICT:/.test(msg)) return appError("OP_ID_CONFLICT", diag);
   if (/\bUNSUPPORTED_MEDIA:/.test(msg)) return appError("UNSUPPORTED_MEDIA", diag);
   if (/\bNOT_FOUND:/.test(msg)) return appError("NOT_FOUND", diag);
   // Strict chain-top ordering: a concurrent write moved the chain head; nothing was

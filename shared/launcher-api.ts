@@ -20,6 +20,12 @@ export const API_PATHS = {
   revisionsRestore: "/api/revisions/restore",
   assetsPut: "/api/assets/put",
   assetsGet: "/api/assets/get",
+  // Milestone 5: publishing (separate app and cell; each maps to fixed zome functions).
+  publishStatus: "/api/publish/status",
+  publishState: "/api/publish/state",
+  publishPrepare: "/api/publish/prepare",
+  publishConfirm: "/api/publish/confirm",
+  verifyEvidence: "/api/verify/evidence",
 } as const;
 
 export interface SessionRequest {
@@ -45,6 +51,20 @@ export interface LauncherStatus {
   projectPersistence: "holochain-private";
   /** DNA hash of the running application data format (public information). */
   dnaHash: string | null;
+  /** Milestone 5: the separate publishing app (never affects the editor). */
+  publishing: PublishingStatus;
+}
+
+export type PublishingState = "starting" | "running" | "disabled" | "unavailable";
+export interface PublishingStatus {
+  state: PublishingState;
+  /**
+   * "local-only": a random network seed private to this installation (default; no other
+   * agent can be reached). "test-network": an explicitly configured synthetic test network.
+   */
+  network: "local-only" | "test-network";
+  /** Publishing cell DNA hash = the publishing network identity (public information). */
+  publishingDna: string | null;
 }
 
 export interface PingResult {
@@ -64,6 +84,7 @@ export const MAX_SAVE_BODY_BYTES = 256 * 1024 + 32 * 1024;
 export const MAX_ASSET_BODY_BYTES = Math.ceil((1024 * 1024) / 3) * 4 + 1024;
 
 export function maxBodyBytes(path: string): number {
+  if (path === API_PATHS.verifyEvidence || path === API_PATHS.publishPrepare || path === API_PATHS.publishConfirm) return MAX_API_BODY_BYTES;
   if (path === API_PATHS.revisionsSave || path === API_PATHS.sitesCreate) return MAX_SAVE_BODY_BYTES;
   if (path === API_PATHS.assetsPut) return MAX_ASSET_BODY_BYTES;
   return MAX_API_BODY_BYTES;
@@ -163,3 +184,71 @@ export interface AssetDataDto {
 }
 /** Launch secret and session token: 32 random bytes, base64url (43 chars). */
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+// ---- Milestone 5 DTOs ----------------------------------------------------------
+
+/** Publish confirmation token: 32 random bytes, base64url (43 chars). */
+export const CONFIRMATION_PATTERN = TOKEN_PATTERN;
+/** BCP 47-like language tag accepted for website files. */
+export const LANG_PATTERN = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/;
+
+export interface OwnReleaseDto {
+  release: string;
+  previous: string | null;
+  manifestDigest: string;
+  committedAt: number;
+  /** PRIVATE (owner only): the saved revision these files came from. */
+  revision: string;
+  /** Distinct other agents that signed a validation receipt (null = not checked). */
+  peerReceipts: number | null;
+}
+
+export interface PublicationStateDto {
+  /** The public website identity, or null if never published. */
+  publicSite: string | null;
+  /** Oldest first. */
+  releases: OwnReleaseDto[];
+  publishingDna: string;
+  publisher: string;
+}
+
+export interface PrepareRequest {
+  site: string;
+  revision: string;
+  lang: string;
+}
+export interface PreparedPublicationDto {
+  /** Bound to: website, saved revision, exact manifest + digest, public identity, previous. */
+  confirmation: string;
+  expiresInSeconds: number;
+  revision: string;
+  revisionSavedAt: number;
+  name: string;
+  lang: string;
+  manifestDigest: string;
+  files: { path: string; bytes: number }[];
+  totalBytes: number;
+  /** null = a new public website identity will be created. */
+  publicSite: string | null;
+  previousRelease: string | null;
+  publisher: string;
+  publishingDna: string;
+  network: "local-only" | "test-network";
+}
+
+export interface ConfirmRequest {
+  confirmation: string;
+  opId: string;
+}
+export interface PublishResultDto {
+  publicSite: string;
+  release: string;
+  previous: string | null;
+  committedAt: number;
+  manifestDigest: string;
+  replayed: boolean;
+}
+
+export interface EvidenceRequest {
+  release: string;
+}
