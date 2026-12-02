@@ -14,6 +14,7 @@ import { defineConfig } from "@playwright/test";
  *                also run inside the network namespace (no external network).
  * - portability: Milestone 4 export/import/preview/standalone (also offline).
  * - publishing: Milestone 5 releases and verification with two agents (also offline).
+ * - import-live: IMP-0L importer acceptance (opt-in, OPENWEB_IMPORT_LIVE=1).
  */
 const PREVIEW_PORT = Number(process.env["OPENWEB_PREVIEW_PORT"] ?? 41731);
 
@@ -45,6 +46,10 @@ export default defineConfig({
     // Milestone 6: the virtual hosting lab (Docker, Edge Node, static hosts). Opt-in, because
     // it needs Docker and the lab images: OPENWEB_HOSTING_LAB=1 (scripts/verify-m6.sh sets it).
     ...(process.env["OPENWEB_HOSTING_LAB"] === "1" ? [{ name: "hosting", testMatch: /hosting\.spec\.ts/, workers: 1, timeout: 600_000 } as never] : []),
+    // IMP-0L: importer candidates through the existing restore, persistence, fault and release
+    // workflows (two agents, synthetic test network). Opt-in: OPENWEB_IMPORT_LIVE=1. Private
+    // real-fixture candidates are added with OPENWEB_IMPORT_PRIVATE=<dir> (never committed).
+    ...(process.env["OPENWEB_IMPORT_LIVE"] === "1" ? [{ name: "import-live", testMatch: /import-live\.spec\.ts/, workers: 1, timeout: 900_000 } as never] : []),
   ],
   webServer: {
     command: `npx vite preview --port ${PREVIEW_PORT} --strictPort`,

@@ -205,8 +205,24 @@ try {
     const probe = await exported.addStyleTag({ content: "* { box-sizing: border-box; }" });
     const exportWithCanvasBoxSizing = await exported.evaluate(metrics, false);
     await probe.evaluate((element) => element.remove());
+    // IMP-0L Option A probe: the CANVAS follows v1 export (content-box). Nothing persistent changes.
+    await canvasPage.evaluate(() => {
+      const doc = window.proof.editor.Canvas.getDocument();
+      const style = doc.createElement("style");
+      style.id = "imp0l-v1-box";
+      // Emulates replacing the editor's protectedCss reset (which is injected after <head>).
+      style.textContent = "*, *::before, *::after { box-sizing: content-box !important; }";
+      doc.body.append(style);
+    });
+    const canvasWithExportBoxSizing = await canvasPage.evaluate(metrics, true);
+    assert.equal(canvasWithExportBoxSizing.heading.boxSizing, "content-box", "Option A probe must take effect");
+    await canvasPage.evaluate(() => window.proof.editor.Canvas.getDocument().getElementById("imp0l-v1-box")?.remove());
+    // IMP-0L profile-2 candidate probe: export with the canvas reset AND the scoped emergency wrap.
+    const probe2 = await exported.addStyleTag({ content: "*, *::before, *::after { box-sizing: border-box; } h1, h2, h3, h4, p, a { overflow-wrap: anywhere; }" });
+    const exportProfile2 = await exported.evaluate(metrics, false);
+    await probe2.evaluate((element) => element.remove());
     measures.push({ outer: { width, height }, syntheticSource: ref, export: output, preview: candidateView, canvas,
-      beforeSizing: automatic.viewport, exportWithCanvasBoxSizing });
+      beforeSizing: automatic.viewport, exportWithCanvasBoxSizing, canvasWithExportBoxSizing, exportProfile2 });
     if (width === 390 || width === 1440) {
       for (const [label, page] of [["source", reference], ["export", exported], ["preview", preview], ["canvas", canvasPage]]) {
         if (page) await page.screenshot({ path: resolve(artifacts, `${label}-${width}.png`) });
@@ -257,6 +273,19 @@ try {
   assert.deepEqual(await load(next.content.project.data), modified.project.data);
   assert.equal(unexpected.length, 0, unexpected.join(", "));
   await writeFile(resolve(artifacts, "edited.openweb"), nextBackup.backup.bytes);
+  // IMP-0L: compact parity summary (heading geometry deltas vs. canvas, overflow, placeholders).
+  const d = (a, b) => a && b ? { dx: +(a.x - b.x).toFixed(2), dw: +(a.width - b.width).toFixed(2), dy: +(a.y - b.y).toFixed(2) } : null;
+  const parity = measures.map((m) => ({
+    width: m.outer.width,
+    v1ExportVsCanvas: d(m.export.heading, m.canvas.heading),
+    optionA_canvasContentBoxVsV1Export: d(m.export.heading, m.canvasWithExportBoxSizing.heading),
+    profile2ExportVsCanvas: d(m.exportProfile2.heading, m.canvas.heading),
+    overflow: { v1Export: m.export.overflows, canvas: m.canvas.overflows, optionACanvas: m.canvasWithExportBoxSizing.overflows, profile2Export: m.exportProfile2.overflows },
+    placeholders: { canvas: m.canvas.placeholders, export: m.export.placeholders },
+    sectionsWidthDelta: { v1: m.export.sections.map((s, i) => +(s.width - (m.canvas.sections[i]?.width ?? 0)).toFixed(1)), optionA: m.export.sections.map((s, i) => +(s.width - (m.canvasWithExportBoxSizing.sections[i]?.width ?? 0)).toFixed(1)), profile2: m.exportProfile2.sections.map((s, i) => +(s.width - (m.canvas.sections[i]?.width ?? 0)).toFixed(1)) },
+  }));
+  await writeFile(resolve(artifacts, "parity-summary.json"), JSON.stringify(parity, null, 2));
+  console.log(JSON.stringify(parity.map((p) => ({ w: p.width, v1: p.v1ExportVsCanvas, A: p.optionA_canvasContentBoxVsV1Export, p2: p.profile2ExportVsCanvas, overflow: p.overflow }))));
   await writeFile(resolve(artifacts, "browser-metrics.json"), JSON.stringify({
     browser: browser.version(), routedRequests: traffic.length, externalRequests: unexpected.length, measures,
   }, null, 2));
