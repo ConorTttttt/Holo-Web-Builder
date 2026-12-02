@@ -5,6 +5,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
+import { createHash } from "node:crypto";
 
 const frame = (h, p = new Uint8Array()) => {
   const b = Buffer.from(JSON.stringify(h));
@@ -77,6 +78,26 @@ process.stdin.on("end", async () => {
       review: { textOriginal: 1, textShared: 1, textRetention: 1, headingsOriginal: 0, headingsNative: 0, linksOriginal: 0, linksNative: 0, imagesOriginal: 0, imagesNative: 0, placeholders: 0, groupsOmitted: 0, duplicateNavigation: 0 } }, junk), () => process.exit(0));
   }
   if (mode === "crash") process.abort();
+  // IMP-1B: hostile optimise replies (each must end as IMPORT_FAILED in the launcher).
+  if (h.op === "optimise" && mode.startsWith("opt-")) {
+    const sha = (b) => createHash("sha256").update(b).digest("hex");
+    const base = { v: 2, op: "optimise", attempt: h.attempt, resourceId: h.resourceId, originalSha256: h.originalSha256 };
+    const out = (hdr, p) => process.stdout.write(frame(hdr, p), () => process.exit(0));
+    const rejected = { ...base, state: "rejected", proposal: null, originalBytes: 0, candidateBytes: 0, reason: "codec_failure" };
+    if (mode === "opt-stale") return out({ ...rejected, attempt: "B".repeat(22) });
+    if (mode === "opt-smuggle") return out({ ...rejected, html: "<b>" });
+    if (mode === "opt-foreign") return out({ ...rejected, resourceId: "res_" + "0".repeat(64) });
+    if (mode === "opt-v1") return out({ ...rejected, v: 1 });
+    const original = Buffer.alloc(1_100_000, 1);
+    const candidate = Buffer.alloc(mode === "opt-oversized" ? 1_048_577 : 1000, 2);
+    const facts = (bytes, metadata) => ({ format: "png", width: 896, height: 1200, bytes, transparency: "opaque", colourProfile: false, metadata, animation: false });
+    const ready = { ...base, originalSha256: sha(original), state: "ready", originalBytes: original.length, candidateBytes: candidate.length, reason: null,
+      proposal: { mode: h.mode, original: facts(original.length, false), proposed: facts(candidate.length, false), sha256: mode === "opt-digest-lie" ? "e".repeat(64) : sha(candidate),
+        reductionPercent: Math.round(((original.length - candidate.length) / original.length) * 10_000) / 100, pixelEqualityVerified: true, transparencyChange: "unchanged",
+        colourProfileChange: "none", metadataChange: "none", animationChange: "none", resized: false } };
+    // opt-not-an-image: structurally consistent claims, but the bytes are not a PNG at all.
+    return out(ready, Buffer.concat([original, candidate]));
+  }
   if (mode === "forkbomb") {
     // Only meaningful with the permission model off: TasksMax must stop it.
     let ok = 0, refused = 0;
