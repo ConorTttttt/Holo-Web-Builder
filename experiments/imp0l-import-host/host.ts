@@ -135,6 +135,7 @@ export async function runImport(files: { path: string; bytes: Uint8Array }[], so
   if (exit === "SIGKILL" && why === null) oom = true;
   const heapExhausted = exit === "SIGABRT" && /heap out of memory|Reached heap limit/i.test(errHead);
   spawnSync("systemctl", ["--user", "kill", "--signal=SIGKILL", unit]); // reap any straggler
+  spawnSync("systemctl", ["--user", "reset-failed", unit]); // killed scopes otherwise linger as "failed" records
   rmSync(cwd, { recursive: true, force: true });
   active = null;
   m.exit = exit;
