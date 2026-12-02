@@ -21,3 +21,7 @@ exist in `/mnt/holochain/openweb-studio`. See `docs/AGENT_HANDOFF.md`.
 
 **Recent commits (GitHub):** see `git log origin/milestone-6-holo-hosting`; tags
 `m3-private-persistence`, `m4-portability-and-export`, `m5-verifiable-publishing`.
+
+## Design Engine feasibility checkpoint · 2 December 2026
+
+The dedicated `codex/de1-foundation` branch carries the DE-0 backup comparison, DE-1 theme inspector prototype, and the production integration review. DE-0 at `fa9b0357ae3fdf1cf7861b1ca88c63495218250e` is an ancestor of the DE-1 prototype at `9ba9505abb49d26224c104fd6f5965bdc0a85850`. The checkpoint is incomplete for production integration. The authoritative checkout and conductor need local verification. [Integration review](design-engine-integration-review.md)

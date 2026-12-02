@@ -29,3 +29,9 @@ One block per assignment. Update when you start, pause and finish. Keep it short
   - Residual mentions of an unreported dependency advisory remain as summaries in several
     reports (M4–M6, `CLAUDE.md`, `docs/security/known-limitations.md`). Owner to decide
     whether to redact further.
+
+### Design Engine feasibility checkpoint
+- **Branch:** `codex/de1-foundation`, based on the published sanitised `646991f` history.
+- **Scope:** DE-0 and DE-1 backup-copy prototypes, GrapesJS and browser tests, proposed persistence ADR and integration evidence.
+- **Review gate:** verify the active local checkout and conductor. Prove rollback preserves existing Redo, review the responsive renderer profile, confirm the Vite lifecycle cause and obtain approval for the authoring format before live Apply.
+- **Evidence:** [Integration review](design-engine-integration-review.md).
