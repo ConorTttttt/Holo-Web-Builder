@@ -27,6 +27,21 @@ const iconClass = /^(?:material-(?:symbols|icons)(?:-[\w-]+)?)$/i;
 const isIcon = (node: SourceElement) => node.classes.some((item) => iconClass.test(item));
 const textValue = (s: string) => s.replace(/[\t\n\r\f ]+/g, " ");
 
+/**
+ * Serialise attributes in the order the native editor writes them (`data-ow` first, `id` last,
+ * the rest in insertion order). The editor's saved/dirty key compares exact JSON, so a project
+ * that differs only in key order opens as "Unsaved changes" and would gain a redundant revision.
+ */
+function editorKeyOrder(nodes: readonly (Component | Text)[]): void {
+  for (const node of nodes) {
+    if ("attributes" in node) {
+      const { "data-ow": ow, id, ...rest } = node.attributes;
+      node.attributes = { ...(ow === undefined ? {} : { "data-ow": ow }), ...rest, ...(id === undefined ? {} : { id }) };
+    }
+    if ("components" in node && node.components) editorKeyOrder(node.components as (Component | Text)[]);
+  }
+}
+
 export function convertDocument(inspection: Inspection, documentId: string): Conversion {
   const diagnostics: Diagnostic[] = [];
   const doc = inspection.documents.find((item) => item.id === documentId);
@@ -267,6 +282,7 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
       return { ok: false, diagnostics };
     }
     if (diagnostics.some((item) => item.disposition === "rejected")) return { ok: false, diagnostics };
+    editorKeyOrder(components);
     const validation = validateProject({
       assets: [], styles: rules, pages: [{ type: "main", id: "imported", frames: [{ id: "imported-frame",
         component: { type: "wrapper", components, head: { type: "head" }, docEl: { tagName: "html" },
