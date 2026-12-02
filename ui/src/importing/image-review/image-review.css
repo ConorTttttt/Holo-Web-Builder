@@ -1,0 +1,21 @@
+/* IMP-1B image review. Theme tokens only; inherits the dialog's colours (light and dark). */
+.ow-ir { min-width: 0; }
+.ow-ir h3:focus-visible, .ow-ir-viewport:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.ow-ir-card { border: var(--ow-border-width, 1px) solid currentColor; border-radius: var(--ow-radius-md, 8px); padding: var(--ow-space-4, 16px); margin-block: var(--ow-space-3, 12px); min-width: 0; overflow-wrap: anywhere; }
+.ow-ir-card h4, .ow-ir-card h5, .ow-ir-comparison h5 { font-size: 1em; margin-block: 0 var(--ow-space-2, 8px); }
+.ow-ir-metrics { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--ow-space-2, 8px); }
+.ow-ir-metrics dt { font-weight: 600; }
+.ow-ir-metrics dd { margin: 0; min-width: 0; }
+.ow-ir-metrics ul { margin: 0; padding-inline-start: 1.2em; }
+.ow-ir-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ow-space-3, 12px); }
+.ow-ir-figure { margin: 0; min-width: 0; }
+.ow-ir-viewport { overflow: auto; max-height: 22rem; min-height: 4rem; border: var(--ow-border-width, 1px) solid currentColor; }
+.ow-ir-image { display: block; }
+.ow-ir-image--fit { max-width: 100%; max-height: 20rem; width: auto; height: auto; margin: auto; object-fit: contain; }
+.ow-ir-image--pixels { max-width: none; max-height: none; }
+.ow-ir-table { width: 100%; border-collapse: collapse; table-layout: fixed; overflow-wrap: anywhere; margin-block: var(--ow-space-3, 12px); }
+.ow-ir-table th, .ow-ir-table td { text-align: start; padding: var(--ow-space-2, 8px); border-bottom: var(--ow-border-width, 1px) solid currentColor; }
+.ow-ir-actions, .ow-ir-modified, .ow-ir-comparison { margin-block: var(--ow-space-3, 12px); }
+.ow-ir input[type="file"], .ow-ir select { max-width: 100%; }
+.ow-ir .ow-btn { white-space: normal; max-width: 100%; margin-block: var(--ow-space-1, 4px); margin-inline-end: var(--ow-space-2, 8px); }
+@media (max-width: 640px) { .ow-ir-pair, .ow-ir-metrics { grid-template-columns: minmax(0, 1fr); } }

@@ -12,38 +12,40 @@
  *    Badly degraded or invalid results are refused. Acknowledging is not publication approval.
  * 5. Confirm: the existing idempotent private persistence (images, then one atomic website), with
  *    honest outcomes (ImportOutcome).
+ *
+ * IMP-1B: from step 4 on, the detached StagedCandidateController (importing/staged-candidate.ts)
+ * is the ONE authority over the candidate, its revision, acknowledgements, image replacements,
+ * optimisation proposals, the name, and the frozen save operation. This dialog only projects its
+ * view and forwards actions; it keeps no competing candidate, acknowledgement or save state.
+ * Missing or inconsistent image diagnostics fail closed (no candidate is offered).
  */
-import { useRef, useState, type ReactNode } from "react";
-import { appError, type AppError } from "../../../shared/app-errors";
+import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { appError } from "../../../shared/app-errors";
+import { checkImageReferences } from "../../../shared/unresolved-images";
+import type { Mode } from "../../../shared/optimise-protocol";
 import { checkZipPath } from "../../../shared/zip";
-import { newOperationId } from "../domain/content";
 import { holochainAssetRepository, holochainProjectRepository } from "../domain/holochain";
-import type { OperationId, ProjectId, ProjectSummary } from "../domain/types";
-import { previewDocument, generateStaticSite, type StaticSite } from "../export/static-site";
-import { measureOverflow } from "../export/overflow";
-import { cancelImport, convertImport, inspectImport, newAttempt, type ConvertResult, type InspectResult } from "../importing/api";
+import type { ProjectId, ProjectSummary } from "../domain/types";
+import { cancelImport, convertImport, inspectImport, newAttempt, optimiseImport, type InspectResult } from "../importing/api";
 import { IMPORT_LIMITS } from "../importing/model";
 import { reviewImport, type ReviewOutcome } from "../importing/review-policy";
+import { StagedCandidateController, type OptimiseCall, type ReplacementTarget, type StagedProposal } from "../importing/staged-candidate";
+import { ImageResolutionPanel, type ImageActions } from "../importing/image-review/ImageResolutionPanel";
 import type { Connection } from "../launcher/useConnection";
-import { BACKUP_EXTENSION, readBackup, type ReadBackup } from "../portable/backup";
-import { imagesDecode, persistImport, reconcileImport, type ImportProgress } from "../portable/workflows";
+import { BACKUP_EXTENSION, readBackup } from "../portable/backup";
 import { checkPlainText } from "../project/values";
 import { Button, Dialog, Field, Notice } from "../ui/primitives";
 import { attemptStatus, ImportOutcome, type AttemptStatus } from "./ImportOutcome";
 import { ReconnectDialog } from "./ReconnectDialog";
 
 type Files = { path: string; bytes: Uint8Array }[];
-type Candidate = { inspect: InspectResult; convert: ConvertResult; backup: ReadBackup; site: StaticSite; review: ReviewOutcome; decoded: boolean };
-type Save = { siteId: string; opId: OperationId };
 type Phase =
   | { p: "pick"; notice?: string }
   | { p: "rejected"; message: string }
   | { p: "inspecting"; files: Files }
   | { p: "choose"; files: Files; inspect: InspectResult; choice: string | null }
   | { p: "converting"; files: Files; inspect: InspectResult; choice: string }
-  | { p: "review"; files: Files; c: Candidate; save: Save }
-  | { p: "saving"; files: Files; c: Candidate; save: Save; progress: ImportProgress }
-  | { p: "failed"; files: Files; c: Candidate; save: Save; status: AttemptStatus; everUnknown: boolean };
+  | { p: "stage"; files: Files; inspect: InspectResult; choice: string; stage: StagedCandidateController };
 
 const ACCEPT = [".html", ".htm", ".css", ".zip", ".md", ".png", ".jpg", ".jpeg", ".gif", ".webp"];
 const MB = (n: number) => `${Math.round((n / 1024 / 1024) * 10) / 10} MB`;
@@ -55,6 +57,8 @@ const PREVIEW = [
   { id: "tablet", label: "Tablet", width: 768 },
   { id: "mobile", label: "Mobile", width: 390 },
 ] as const;
+/** Phases of the frozen save in which the dialog must not close and nothing may change. */
+const LOCKED = new Set(["saving", "uncertain", "checking", "retry-ready"]);
 
 /** Check the selection BEFORE reading any bytes. Returns a plain-language refusal or null. */
 export function precheck(list: readonly { name: string; size: number }[]): string | null {
@@ -77,23 +81,43 @@ export function precheck(list: readonly { name: string; size: number }[]): strin
 
 export function ImportWebsiteDialog({ open, onClose, existing, onImported, connection }: { open: boolean; onClose: () => void; existing: readonly ProjectSummary[]; onImported: (id: ProjectId) => void; connection: Connection }): ReactNode {
   const [phase, setPhase] = useState<Phase>({ p: "pick" });
-  const [name, setName] = useState("");
-  const [acks, setAcks] = useState<ReadonlySet<string>>(new Set());
   const [previewWidth, setPreviewWidth] = useState<(typeof PREVIEW)[number]["id"]>("desktop");
   const [reconnecting, setReconnecting] = useState(false);
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
   /** The launcher call this dialog is waiting for; replies for any other attempt are ignored (stale). */
   const current = useRef<string | null>(null);
+  /** The optimiser attempt in flight (cancelled with the controller's job). */
+  const optimising = useRef<string | null>(null);
   const status = connection.status?.siteImport;
   const unavailable = status !== undefined && status.state !== "available";
+  const stage = phase.p === "stage" ? phase.stage : null;
+
+  // Project the controller's view: re-render on every change; open the website once created.
+  useEffect(() => {
+    if (stage === null) return;
+    return stage.subscribe(() => {
+      rerender();
+      const v = stage.view();
+      if (v.phase === "created" && v.summary !== null) {
+        const id = v.summary.id;
+        current.current = null;
+        setPhase({ p: "pick" });
+        onImported(id);
+      }
+    });
+  }, [stage, onImported]);
+  const view = stage?.view() ?? null;
+  const locked = view !== null && LOCKED.has(view.phase);
 
   const reset = (notice?: string): void => {
     current.current = null;
-    setAcks(new Set());
     setPhase(notice === undefined ? { p: "pick" } : { p: "pick", notice });
   };
   const close = (): void => {
-    if (phase.p === "saving") return;
+    if (locked) return; // a pending or unresolved save keeps the dialog (and its operation) open
     if ((phase.p === "inspecting" || phase.p === "converting") && current.current !== null) void cancelImport(current.current);
+    if (optimising.current !== null) void cancelImport(optimising.current);
+    if (stage !== null && stage.canDiscard()) stage.discard();
     reset();
     onClose();
   };
@@ -103,7 +127,6 @@ export function ImportWebsiteDialog({ open, onClose, existing, onImported, conne
     if (a !== null) void cancelImport(a);
     reset("The check was cancelled. Nothing was saved.");
   };
-  const failText = (e: AppError): string => e.message;
 
   const choose = async (list: FileList | null): Promise<void> => {
     if (list === null) return;
@@ -122,7 +145,7 @@ export function ImportWebsiteDialog({ open, onClose, existing, onImported, conne
     const r = await inspectImport(attempt, files);
     if (current.current !== attempt) return; // cancelled or superseded
     current.current = null;
-    if (!r.ok) return setPhase({ p: "rejected", message: failText(r.error) });
+    if (!r.ok) return setPhase({ p: "rejected", message: r.error.message });
     if (r.value.state !== "ready") return setPhase({ p: "rejected", message: rejectionText(r.value.diagnostics.map((d) => d.code)) });
     const distinct = r.value.documents.filter((d) => d.duplicateOf === null);
     setPhase({ p: "choose", files, inspect: r.value, choice: distinct.length === 1 ? distinct[0]!.id : null });
@@ -134,47 +157,85 @@ export function ImportWebsiteDialog({ open, onClose, existing, onImported, conne
     setPhase({ p: "converting", files, inspect, choice });
     const r = await convertImport(attempt, choice, files);
     if (current.current !== attempt) return;
-    current.current = null;
-    if (!r.ok) return setPhase({ p: "rejected", message: failText(r.error) });
+    if (!r.ok) {
+      current.current = null;
+      return setPhase({ p: "rejected", message: r.error.message });
+    }
     const v = r.value;
-    if (v.state !== "ready" || v.backup === null) {
+    if (v.state !== "ready" || v.backup === null || v.review === null) {
+      current.current = null;
       const review = reviewImport(inspect, v, null);
       return setPhase({ p: "rejected", message: review.refusals.join(" ") || rejectionText(v.diagnostics.map((d) => d.code)) });
     }
-    // Independent re-read here too, then the generated output, overflow and a real image decode.
+    // Independent re-read here too, and the image records checked against THAT project.
     const backup = await readBackup(v.backup);
-    if (!backup.ok) return setPhase({ p: "rejected", message: "The converted website did not pass the checks for editable projects. Nothing was saved." });
-    const site = await generateStaticSite({ name: "Imported website", lang: v.language || "en", project: backup.content.project, images: backup.content.assets });
-    if (!site.ok) return setPhase({ p: "rejected", message: "A website could not be generated from the converted page. Nothing was saved." });
-    const [overflowAt, decoded] = await Promise.all([measureOverflow(site.site), imagesDecode(backup.content.assets)]);
-    const review = reviewImport(inspect, v, { overflowAt });
+    if (current.current !== attempt) return;
+    if (!backup.ok || !checkImageReferences(v.unresolvedImages, backup.content.project.data, v.review.placeholders)) {
+      current.current = null;
+      return setPhase({ p: "rejected", message: "The converted website did not pass the checks for editable projects. Nothing was saved." });
+    }
     const base = inspect.documents.find((d) => d.id === choice)?.id.split("/")[0]?.replace(/^stitch_/, "").replace(/[_-]+/g, " ").trim() || "Imported website";
     const taken = new Set(existing.map((s) => s.name));
     const suggested = [...(taken.has(base) ? `${base} (imported)` : base)].slice(0, 120).join("");
-    setName(suggested);
-    setAcks(new Set());
-    setPhase({ p: "review", files, c: { inspect, convert: v, backup, site: site.site, review, decoded }, save: { siteId: crypto.randomUUID(), opId: newOperationId() } });
+    try {
+      const controller = await StagedCandidateController.create({ content: backup.content, inspect, convert: v }, suggested, holochainProjectRepository, holochainAssetRepository);
+      if (current.current !== attempt) return;
+      current.current = null;
+      setPhase({ p: "stage", files, inspect, choice, stage: controller });
+    } catch {
+      if (current.current !== attempt) return;
+      current.current = null;
+      setPhase({ p: "rejected", message: "A website could not be generated from the converted page, or an image did not open in this browser. Nothing was saved." });
+    }
   };
 
-  const persist = async (files: Files, c: Candidate, save: Save, everUnknown: boolean): Promise<void> => {
-    if (!validName(name)) return;
-    setPhase({ p: "saving", files, c, save, progress: { step: "images", done: 0, total: c.backup.content.assets.length } });
-    const r = await persistImport(holochainProjectRepository, holochainAssetRepository, { content: c.backup.content, name: name.trim(), siteId: save.siteId, opId: save.opId }, (progress) => setPhase({ p: "saving", files, c, save, progress }));
-    if (!r.ok) {
-      const st = attemptStatus(r, everUnknown);
-      return setPhase({ p: "failed", files, c, save, status: st, everUnknown: everUnknown || r.outcome === "unknown" || (st.kind === "disconnected" && st.everUnknown) });
-    }
-    reset();
-    onImported(r.summary.id);
+  const imageActions = (files: Files, choice: string, controller: StagedCandidateController): ImageActions => {
+    const call: OptimiseCall = async ({ resourceId, originalSha256, mode, maxSide, quality, signal }) => {
+      const attempt = newAttempt();
+      optimising.current = attempt;
+      const onAbort = () => void cancelImport(attempt); // kills the isolated scope, WASM included
+      signal.addEventListener("abort", onAbort, { once: true });
+      try {
+        const r = await optimiseImport(attempt, choice, files, { resourceId, originalSha256, mode, maxSide, quality });
+        if (!r.ok || r.value.state !== "ready" || r.value.original === null || r.value.candidate === null) return { ok: false, reason: r.ok ? r.value.reason ?? "failed" : r.error.code };
+        return { ok: true, resourceId: r.value.resourceId, originalSha256: r.value.originalSha256!, report: r.value.proposal!, original: r.value.original, candidate: r.value.candidate };
+      } finally {
+        signal.removeEventListener("abort", onAbort);
+        if (optimising.current === attempt) optimising.current = null;
+      }
+    };
+    return {
+      replaceLocal: (target: ReplacementTarget, file: File) => controller.replaceLocal(target, file).catch(() => false),
+      propose: async (target: ReplacementTarget, modes: readonly Mode[], options) => {
+        let any = false;
+        // Sequential, independent attempts (one proposal each); stops if the person cancels.
+        for (const mode of modes) {
+          if (controller.view().phase !== "review") break;
+          any = (await controller.propose(target, mode, options, call).catch(() => false)) || any;
+        }
+        return any;
+      },
+      approve: (proposal: StagedProposal, target: ReplacementTarget) => controller.approve(proposal.proposalId, target, proposal.sha256).catch(() => false),
+      cancel: () => {
+        if (optimising.current !== null) void cancelImport(optimising.current);
+        controller.cancel();
+      },
+    };
   };
-  const check = async (files: Files, c: Candidate, save: Save): Promise<void> => {
-    setPhase({ p: "failed", files, c, save, status: { kind: "checking" }, everUnknown: true });
-    const r = await reconcileImport(holochainProjectRepository, save.siteId);
-    if (r.state === "found") {
-      reset();
-      onImported(r.summary.id);
-    } else if (r.state === "absent") setPhase({ p: "failed", files, c, save, status: { kind: "absent-after-check" }, everUnknown: false });
-    else setPhase({ p: "failed", files, c, save, status: attemptStatus({ message: r.error.message, error: r.error, outcome: "unknown" }, true), everUnknown: true });
+
+  const saveStatus = (): AttemptStatus | null => {
+    if (view === null) return null;
+    switch (view.phase) {
+      case "checking":
+        return { kind: "checking" };
+      case "retry-ready":
+        return { kind: "absent-after-check" };
+      case "uncertain":
+      case "not-created":
+        return view.saveFailure === null ? { kind: "unknown", message: "" } : attemptStatus(view.saveFailure, view.everUnknown);
+      default:
+        return null;
+    }
   };
 
   const body = (): ReactNode => {
@@ -234,17 +295,18 @@ export function ImportWebsiteDialog({ open, onClose, existing, onImported, conne
                 );
               })}
             </fieldset>
-            <Findings title="Also found" items={reviewImport(phase.inspect, { state: "rejected", review: null, diagnostics: [] }, null).information} testid="iw-inspect-info" />
+            <Findings title="Also found" items={reviewImport(phase.inspect, { state: "rejected", review: null, diagnostics: [], unresolvedImages: [] }, null).information} testid="iw-inspect-info" />
           </div>
         );
       }
-      case "review":
-      case "saving":
-      case "failed": {
-        const { c } = phase;
+      case "stage": {
+        const v = view!;
+        const c = v.candidate;
         const w = PREVIEW.find((x) => x.id === previewWidth)!;
+        const frozen = v.phase !== "review";
+        const st = saveStatus();
         return (
-          <div data-testid="iw-review">
+          <div data-testid="iw-review" data-revision={c.revision} data-phase={v.phase}>
             {c.review.refusals.length > 0 ? (
               <div data-testid="iw-refused">
                 <Notice tone="danger" title="This page cannot be imported faithfully enough.">
@@ -252,10 +314,9 @@ export function ImportWebsiteDialog({ open, onClose, existing, onImported, conne
                 </Notice>
               </div>
             ) : null}
-            {!c.decoded ? <Notice tone="danger" title="An image could not be read.">One of the pictures did not open in this browser, so the website cannot be created from it.</Notice> : null}
             <section aria-labelledby="iw-preview-h">
               <h3 id="iw-preview-h">Preview of the generated website</h3>
-              <p className="ow-muted">This is exactly what OpenWeb Studio will export, not the original page. Missing pictures are left out here and in exports until you choose them.</p>
+              <p className="ow-muted">This is exactly what OpenWeb Studio will export, not the original page. Missing pictures are left out here and in exports until you choose them. Website files: {MB(c.exportBytes)}.</p>
               <div className="ow-segmented" role="group" aria-label="Preview width">
                 {PREVIEW.map((p) => (
                   <button key={p.id} type="button" className="ow-btn ow-btn--ghost ow-btn--sm" aria-pressed={previewWidth === p.id} data-testid={`iw-preview-${p.id}`} onClick={() => setPreviewWidth(p.id)}>
@@ -264,16 +325,17 @@ export function ImportWebsiteDialog({ open, onClose, existing, onImported, conne
                 ))}
               </div>
               <div className="ow-import-preview">
-                <iframe title="Generated website preview" sandbox="" srcDoc={previewDocument(c.site)} className="ow-import-preview__frame" style={{ width: w.width }} data-testid="iw-preview" />
+                <iframe title="Generated website preview" sandbox="" srcDoc={c.preview} className="ow-import-preview__frame" style={{ width: w.width }} data-testid="iw-preview" />
               </div>
             </section>
+            <ImageResolutionPanel view={v} actions={imageActions(phase.files, phase.choice, phase.stage)} />
             {c.review.acknowledge.length > 0 ? (
               <fieldset className="ow-import__group" data-testid="iw-acks">
                 <legend>Check what will be different ({c.review.acknowledge.length})</legend>
-                <p className="ow-muted">Tick each item to confirm you have read it. You can fix most of them in the editor afterwards. This is not permission to publish.</p>
+                <p className="ow-muted">Tick each item to confirm you have read it. You can fix most of them in the editor afterwards. This is not permission to publish. Changing a picture above clears these ticks.</p>
                 {c.review.acknowledge.map((f) => (
-                  <label key={f.id} className="ow-import__choice">
-                    <input type="checkbox" checked={acks.has(f.id)} disabled={phase.p === "saving"} onChange={(e) => setAcks((s) => { const n = new Set(s); if (e.target.checked) n.add(f.id); else n.delete(f.id); return n; })} data-testid={`iw-ack-${f.id}`} />
+                  <label key={`${c.revision}:${f.id}`} className="ow-import__choice">
+                    <input type="checkbox" checked={v.acknowledged.includes(f.id)} disabled={frozen} onChange={(e) => phase.stage.acknowledge(c.revision, f.id, e.target.checked)} data-testid={`iw-ack-${f.id}`} />
                     <span>
                       <strong>{f.title}.</strong> {f.detail}
                     </span>
@@ -282,16 +344,16 @@ export function ImportWebsiteDialog({ open, onClose, existing, onImported, conne
               </fieldset>
             ) : null}
             <Findings title="Good to know" items={c.review.information} testid="iw-info" />
-            <Field label="Name of the new website" hint="You can change it later." error={validName(name) ? null : "Give the website a name (up to 120 characters)."}>
-              {({ id, describedBy, invalid }) => <input id={id} className="ow-input" value={name} maxLength={120} aria-describedby={describedBy} aria-invalid={invalid} disabled={phase.p === "saving"} onChange={(e) => setName(e.target.value)} data-testid="iw-name" />}
+            <Field label="Name of the new website" hint="You can change it later." error={validName(v.name) ? null : "Give the website a name (up to 120 characters)."}>
+              {({ id, describedBy, invalid }) => <input id={id} className="ow-input" value={v.operation?.name ?? v.name} maxLength={120} aria-describedby={describedBy} aria-invalid={invalid} disabled={frozen} onChange={(e) => phase.stage.setName(e.target.value)} data-testid="iw-name" />}
             </Field>
             <p className="ow-muted">The website is saved privately on this computer. It is not published.</p>
-            {phase.p === "saving" ? (
+            {v.phase === "saving" && v.progress !== null ? (
               <p role="status" data-testid="iw-saving">
-                {phase.progress.step === "images" ? `Storing image ${Math.min(phase.progress.done + 1, phase.progress.total)} of ${phase.progress.total}…` : "Saving the new website…"}
+                {v.progress.step === "images" ? `Storing image ${Math.min(v.progress.done + 1, v.progress.total)} of ${v.progress.total}…` : "Saving the new website…"}
               </p>
             ) : null}
-            {phase.p === "failed" ? <ImportOutcome status={phase.status} onCheck={() => void check(phase.files, phase.c, phase.save)} onReconnect={() => setReconnecting(true)} /> : null}
+            {st !== null ? <ImportOutcome status={st} onCheck={() => void phase.stage.reconcile()} onReconnect={() => setReconnecting(true)} /> : null}
           </div>
         );
       }
@@ -316,28 +378,36 @@ export function ImportWebsiteDialog({ open, onClose, existing, onImported, conne
           </Button>
         </>
       );
-    if (phase.p === "review" || phase.p === "failed") {
-      const { c } = phase;
-      const ready = c.review.refusals.length === 0 && c.decoded && validName(name) && c.review.acknowledge.every((f) => acks.has(f.id)) && !(phase.p === "failed" && phase.status.kind === "checking");
-      return (
-        <>
-          <Button variant="secondary" onClick={close}>
+    if (phase.p === "stage" && view !== null) {
+      const c = view.candidate;
+      const ctl = phase.stage;
+      if (view.phase === "saving" || view.phase === "checking")
+        return (
+          <Button variant="secondary" aria-disabled="true">
             Cancel
           </Button>
-          {c.review.refusals.length === 0 && c.decoded ? (
-            <Button variant="primary" aria-disabled={ready ? undefined : "true"} onClick={() => ready && void persist(phase.files, c, phase.save, phase.p === "failed" && phase.everUnknown)} data-testid="iw-confirm">
-              {phase.p === "failed" ? "Try again" : "Create private website"}
+        );
+      // An unknown outcome is checked first; only a confirmed absence (or rejection) allows replaying
+      // the SAME frozen operation. Never a new website id.
+      const retry = view.phase === "retry-ready" || view.phase === "not-created";
+      const ready = view.phase === "review" ? view.canCreate : retry;
+      return (
+        <>
+          <Button variant="secondary" aria-disabled={locked ? "true" : undefined} onClick={close}>
+            Cancel
+          </Button>
+          {view.phase === "uncertain" ? (
+            <Button variant="primary" onClick={() => void ctl.reconcile()} data-testid="iw-check">
+              Check my websites
+            </Button>
+          ) : c.review.refusals.length === 0 ? (
+            <Button variant="primary" aria-disabled={ready ? undefined : "true"} onClick={() => ready && void (retry ? ctl.retry() : ctl.createWebsite(c.revision)).catch(() => undefined)} data-testid="iw-confirm">
+              {retry ? "Try again" : "Create private website"}
             </Button>
           ) : null}
         </>
       );
     }
-    if (phase.p === "saving")
-      return (
-        <Button variant="secondary" aria-disabled="true">
-          Cancel
-        </Button>
-      );
     return (
       <>
         <Button variant="secondary" onClick={close}>
@@ -354,7 +424,7 @@ export function ImportWebsiteDialog({ open, onClose, existing, onImported, conne
 
   return (
     <>
-      <Dialog open={open} full title="Import website" onClose={close} footer={footer()}>
+      <Dialog open={open} full lockClose={locked} title="Import website" onClose={close} footer={footer()}>
         {body()}
       </Dialog>
       <ReconnectDialog
@@ -363,7 +433,7 @@ export function ImportWebsiteDialog({ open, onClose, existing, onImported, conne
         onClose={() => setReconnecting(false)}
         // Reconnected: an attempt whose outcome is unknown is checked before anything else.
         onReconnected={() => {
-          if (phase.p === "failed" && phase.everUnknown) void check(phase.files, phase.c, phase.save);
+          if (stage !== null && stage.view().phase === "uncertain") void stage.reconcile();
         }}
       />
     </>

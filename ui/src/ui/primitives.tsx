@@ -125,7 +125,7 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 }
 
 /** Accessible modal using the native <dialog> element (focus trap, Esc to close). */
-export function Dialog({ open, title, onClose, wide, full, children, footer }: { open: boolean; title: string; onClose: () => void; wide?: boolean; full?: boolean; children: ReactNode; footer: ReactNode }): ReactNode {
+export function Dialog({ open, title, onClose, wide, full, children, footer, lockClose }: { open: boolean; title: string; onClose: () => void; wide?: boolean; full?: boolean; children: ReactNode; footer: ReactNode; lockClose?: boolean }): ReactNode {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -143,7 +143,16 @@ export function Dialog({ open, title, onClose, wide, full, children, footer }: {
       // bubbling "cancel" event when its picker is dismissed or the same file is chosen
       // again; that must not close the dialog (M5 finding; affected Import and Verify).
       onClose={(e) => e.target === e.currentTarget && onClose()}
-      onCancel={(e) => e.target === e.currentTarget && onClose()}
+      onCancel={(e) => {
+        if (e.target !== e.currentTarget) return;
+        // IMP-1B: while a save is pending (or its outcome is unresolved) Escape must not dismiss
+        // the dialog: the native default would close it behind the app's back.
+        if (lockClose === true) {
+          e.preventDefault();
+          return;
+        }
+        onClose();
+      }}
     >
       {open ? (
         <>
