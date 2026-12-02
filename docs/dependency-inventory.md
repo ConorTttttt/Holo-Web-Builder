@@ -216,3 +216,27 @@ uses existing dependencies and Node built-ins.
   - Caddy's Go module tree was not scanned (`govulncheck` is not installed). Recheck
     before any public use.
   - The Edge Node conductors' crates are in `docs/security/hosting.md` §2.
+
+## IMP-1B image optimiser (2 December 2026)
+
+Exact pins in `package.json` / `package-lock.json` (devDependencies: they are build inputs).
+They are **embedded** at build time into the isolated import child
+(`scripts/launcher/.build/import-child.mjs`, via `scripts/launcher/import/optimise-build.ts`):
+the four `.wasm` binaries become part of the child file whose SHA-256 the launcher pins and
+self-tests. No runtime file, network, worker, native addon or subprocess.
+
+| Package | Version | Licence (package / codec) | Role |
+|---|---|---|---|
+| @jsquash/png | 3.1.1 | Apache-2.0 / `codec/LICENSE.codec.md` (BSD-3-Clause text, Google) | PNG decode to 8-bit RGBA (single-threaded wasm-bindgen build) |
+| @jsquash/oxipng | 2.3.0 | Apache-2.0 / MIT (OxiPNG, Joshua Holmer) | Lossless PNG encode from raw RGBA (`optimise_raw`, level 3, `optimize_alpha=false`) |
+| @jsquash/webp | 1.5.0 | Apache-2.0 / BSD-3-Clause (libwebp, Google) | WebP lossless/lossy encode (`exact: 1`) and decode (Emscripten, no SIMD/threads build used) |
+| wasm-feature-detect | 1.10.1 | Apache-2.0 | Transitive dependency of the jSquash packages (not called by the child) |
+
+Rejected: Sharp/libvips (native addon, conflicts with the isolation policy), Python/Pillow,
+external services. Resizing is bounded premultiplied bilinear JavaScript (no resize codec).
+`npm audit`: **0 vulnerabilities** (2 Dec 2026, after adding the three packages).
+
+Notices to preserve on any future distribution of the import child (packaging is an open owner
+decision): Apache-2.0 (jSquash, wasm-feature-detect), MIT (OxiPNG), BSD-3-Clause copyright and
+disclaimer (libwebp; and the text shipped as the PNG codec's `LICENSE.codec.md`). Test-only:
+`shared/imp1b-test-images.ts` and `shared/png-reference-decode.ts` use only `node:zlib`.

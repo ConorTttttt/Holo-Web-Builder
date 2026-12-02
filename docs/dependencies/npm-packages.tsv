@@ -127,3 +127,7 @@ why-is-node-running	3.2.1	MIT	dev	https://registry.npmjs.org/why-is-node-running
 ws	8.23.1	MIT	dev	https://registry.npmjs.org/ws/-/ws-8.23.1.tgz
 xml-name-validator	5.0.0	Apache-2.0	dev	https://registry.npmjs.org/xml-name-validator/-/xml-name-validator-5.0.0.tgz
 xmlchars	2.2.0	MIT	dev	https://registry.npmjs.org/xmlchars/-/xmlchars-2.2.0.tgz
+@jsquash/oxipng	2.3.0	Apache-2.0	build-embedded	https://registry.npmjs.org/@jsquash/oxipng/-/oxipng-2.3.0.tgz
+@jsquash/png	3.1.1	Apache-2.0	build-embedded	https://registry.npmjs.org/@jsquash/png/-/png-3.1.1.tgz
+@jsquash/webp	1.5.0	Apache-2.0	build-embedded	https://registry.npmjs.org/@jsquash/webp/-/webp-1.5.0.tgz
+wasm-feature-detect	1.10.1	Apache-2.0	build-embedded	https://registry.npmjs.org/wasm-feature-detect/-/wasm-feature-detect-1.10.1.tgz

@@ -98,3 +98,30 @@ Their goals are:
 | Linux without one of the above | **Unavailable** (named reason) | Install or enable the missing control. There is no fallback. |
 | macOS | **Not enabled** | A sandbox profile (deny network, file writes and process creation; read only the bundle), process group kill, `RLIMIT_CPU`, a memory watchdog clearly labelled "not a hard limit", and the same self-test. |
 | Windows | **Not enabled** | A Job Object (hard memory, `ACTIVE_PROCESS_LIMIT`, `KILL_ON_JOB_CLOSE`, CPU rate), an AppContainer without network capabilities, and the same self-test. |
+
+## IMP-1B: image diagnostics and the isolated optimiser (2 December 2026)
+
+**Same boundary, no new service.** Optimisation is the `optimise` operation of the same child
+(protocol v2), run by `runImport` with the same scope (MemoryMax 512 MiB, MemorySwapMax 0,
+TasksMax 16, CPUQuota 100 %, 30 s deadline, SIGKILL of the whole scope on deadline, cancel or
+protocol violation), the same bubblewrap mounts and the same Node permission flags
+(`--permission`, read only the child file, `--disallow-code-generation-from-strings`). WebAssembly
+compiles under these flags (measured); nothing was relaxed. The codecs are embedded in the child
+file, so the startup digest pin covers them.
+
+| Threat | Control | Evidence |
+|---|---|---|
+| Optimiser used to read arbitrary data | The request carries only the reviewed files, the selected document, an inert `res_<sha256>` and an optional pinned original digest; the child re-derives the ONE oversized raster of that document from those bytes (no path, URL or other input) | `imp1b-optimisation.test.ts` binding: foreign id, remote (non-oversized) id, wrong pinned digest → `resource_unavailable` |
+| Decompression bomb / oversized dimensions | Container check before any decode: ≤ 2 MiB input, ≤ 4096 px per side, ≤ 4,194,304 px; refuses APNG, animated WebP, 16-bit PNG, unknown critical chunks, bad CRC, truncation, trailing data, VP8X/VP8L disagreement | refusals suite (bomb header, 16-bit, APNG, JPEG, CRC, truncation) |
+| Proposal over the native cap | Output bounded before decode or reply (`> 1 MiB` → `output_limit`); host and browser re-check | incompressible-noise case |
+| False equality claim | Child: exact 8-bit RGBA compare incl. RGB under alpha 0; lossless mode at original size MUST prove it; resized never claims it; guard rejects inconsistent reports. Tests decode independently (reference PNG decoder, libwebp) | proposal suite; `checkOptimiseResponse` negatives |
+| Forged / stale / foreign reply | Exact keys, v2 only, attempt + resource + pinned digest binding, lengths, both digests, container facts and native sniff in the launcher (`validateOptimiseReply`) and again in the browser | hostile optimise replies (7 kinds) → `IMPORT_FAILED` |
+| Runaway synchronous WASM | Deadline and cancel kill the cgroup scope (no JS timer relied on) | deadline 2.5 s and cancel during a WebP encode; no scope left |
+| Diagnostic markup / URL / path leakage | Records carry only generated section labels, alt/aria text through a strict plain-text grammar, inert ids; host and browser validate against the re-read project (exact placeholder coverage) | `imp1b.test.ts` privacy and forged-record cases |
+| Proposal substitution / stale approval / shared replacement without consent | Controller binds proposals to revision, resource, target set and digest; approval re-validates bytes with the native path; grouped replacement only for the explicitly confirmed current set | controller suite; live suite |
+| Mutation during persistence / duplicate site | Frozen candidate, name, site id and operation id; Escape locked; unknown outcome reconciled before replaying the SAME operation | controller suite; live lost-reply and Escape tests |
+
+Residual: equal RGBA does not prove identical colour-managed rendering (profiles and metadata are
+removed and reported); the host does not decode pixels itself (equality is the child's
+measurement, cross-checked by the tests' independent decoders); browser-chrome zoom is not
+measurable in the headless test browser.

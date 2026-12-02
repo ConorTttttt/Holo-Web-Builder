@@ -53,6 +53,8 @@ export default defineConfig({
     // IMP-1A Gate B: "Import website" from original files through the isolated import process
     // (needs npm run build:import-child; launcher A runs with --site-import). Opt-in as above.
     ...(process.env["OPENWEB_IMPORT_LIVE"] === "1" ? [{ name: "import-website", testMatch: /import-website\.spec\.ts/, workers: 1, timeout: 900_000 } as never] : []),
+    // IMP-1B image resolution, original fixtures and live lifecycle geometry (opt-in like IMP-1A).
+    ...(process.env["OPENWEB_IMPORT_LIVE"] === "1" ? [{ name: "import-imp1b", testMatch: /import-imp1b\.spec\.ts/, workers: 1, timeout: 900_000 } as never] : []),
   ],
   webServer: {
     command: `npx vite preview --port ${PREVIEW_PORT} --strictPort`,
