@@ -3,9 +3,9 @@
  *
  * - Project JSON holds only `data-asset="<sha256>"` on an ow-image. Bytes live
  *   in the AssetRepository (private Holochain entries).
- * - For display, verified bytes become same-origin `blob:` object URLs, and one
- *   <style> element in the canvas maps each digest to its URL. That style
- *   element is not part of the project and is never saved or exported.
+ * - For display, verified bytes become same-origin `blob:` object URLs, shown in
+ *   the canvas as a real <img> (IMP-1B; editor/components.ts bindCanvasImages).
+ *   Nothing of that is part of the project, saved or exported.
  * - Nothing is fetched from the network: CSP `img-src 'self' data: blob:` and
  *   the validator (no URLs in images) keep external images out.
  */
@@ -59,15 +59,14 @@ export class AssetRegistry {
     return () => this.listeners.delete(l);
   }
 
-  /** Canvas-only CSS. Digests are hex and URLs are blob: URLs we created. */
-  css(): string {
-    let out = "";
-    for (const [sha, a] of this.items) {
-      if (!DIGEST_HEX.test(sha) || !/^blob:http:\/\/127\.0\.0\.1:\d+\/[0-9a-f-]{36}$/.test(a.url)) continue;
-      const sel = `[data-ow="image"][data-asset="${sha}"]`;
-      out += `${sel}{background:url("${a.url}") center / contain no-repeat;aspect-ratio:${a.width} / ${a.height};min-height:0;width:100%;max-width:${a.width}px;color:transparent}${sel}::after{content:none}\n`;
-    }
-    return out;
+  /**
+   * Canvas display of a stored picture (IMP-1B): its verified blob: URL and natural size, used by
+   * the canvas's real <img> (editor/components.ts bindCanvasImages). Replaces the earlier
+   * background-image CSS, whose block layout differed from the exported <img> by up to 460 px.
+   */
+  display(sha: string): { url: string; width: number; height: number } | undefined {
+    const a = this.items.get(sha);
+    return a === undefined || !DIGEST_HEX.test(sha) ? undefined : { url: a.url, width: a.width, height: a.height };
   }
 
   dispose(): void {

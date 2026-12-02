@@ -60,7 +60,11 @@ export function editorConfig(container: HTMLElement | undefined): EditorConfig {
     // default content-box). A border-box reset here made padded elements with a width or
     // max-width narrower in the canvas than in every exported and published website (IMP-0L,
     // docs/adr/renderer-profile-proposal.md, Option A). Export bytes are unchanged.
-    protectedCss: "body { margin: 0; }",
+    // IMP-1B: GrapesJS's own frame style gives the wrapper `padding-top: 0.001em` (to stop the
+    // first child's margin collapsing out of it). The export's <body> has no such padding, so
+    // every element sat 1/64 CSS px lower in the canvas. Removing it makes margins collapse
+    // exactly as in the exported website (measured: 0 px over the IMP-1B parity matrix).
+    protectedCss: 'body { margin: 0; } [data-gjs-type="wrapper"] { padding-top: 0; }',
     canvasCss: "",
     plugins: [registerComponentTypes],
   };

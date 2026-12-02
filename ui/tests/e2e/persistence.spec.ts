@@ -97,17 +97,14 @@ async function addImage(page: Page, file: string): Promise<string> {
   return (await page.getByTestId("status-message").textContent()) ?? "";
 }
 
-/** The image is drawn from a same-origin blob: URL and really decodes to its size. */
-async function imageRendered(page: Page, index: number): Promise<{ bg: string; width: number }> {
+/** The image is a real canvas <img> (IMP-1B) drawn from a same-origin blob: URL and really decodes to its size. */
+async function imageRendered(page: Page, index: number): Promise<{ src: string; width: number }> {
   const el = canvas(page).locator('[data-ow="image"][data-asset]').nth(index);
   return el.evaluate(async (node) => {
-    const bg = getComputedStyle(node).backgroundImage;
-    const m = /^url\("(blob:[^"]+)"\)$/.exec(bg);
-    if (m === null) return { bg, width: 0 };
-    const img = new Image();
-    img.src = m[1] as string;
-    await img.decode();
-    return { bg, width: img.naturalWidth };
+    const src = node instanceof HTMLImageElement ? node.getAttribute("src") ?? "" : "";
+    if (!/^blob:http:\/\/127\.0\.0\.1:\d+\//.test(src)) return { src, width: 0 };
+    await (node as HTMLImageElement).decode();
+    return { src, width: (node as HTMLImageElement).naturalWidth };
   });
 }
 

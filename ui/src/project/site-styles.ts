@@ -34,6 +34,12 @@ const RESPONSIVE: readonly Rule[] = [
   ["section", "padding: 32px 16px;"],
 ];
 
+/**
+ * Stored-picture appearance (IMP-1B): the v1 export's `.ow-image` rule and the canvas's real
+ * <img> share these declarations, so a stored raster lays out identically in both.
+ */
+export const IMAGE_DECLARATIONS = "display: block; max-width: 100%; height: auto; object-fit: contain; margin: 0 0 16px;";
+
 const BODY = 'html, body { background: #ffffff; }\nbody { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2328; line-height: 1.5; margin: 0; min-height: 100%; }';
 
 /** Build the shared stylesheet for a selector convention. `extra` rules go before the media query. */

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BLOCK_TYPES, LABELS } from "../project/schema";
 import { validateProject, type ValidatedProject } from "../project/validate";
 import type { AssetRegistry } from "./assets";
-import { blockDefinition } from "./components";
+import { bindCanvasImages, blockDefinition, refreshCanvasImages } from "./components";
 import { createEditor, type DeviceId } from "./createEditor";
 import { moveSelected } from "./operations";
 
@@ -49,29 +49,16 @@ export function useGrapesEditor(container: React.RefObject<HTMLDivElement | null
     // screen covers the rest of the interface).
     editor.Keymaps.add("ow:save", "⌘+s, ctrl+s", () => saveRef.current?.(), { prevent: true, force: true });
 
-    // Images: canvas-only style element mapping digests to verified blob: URLs.
+    // Images (IMP-1B): stored pictures are drawn as real <img> elements from verified blob: URLs.
     const registry = opts.registry;
-    const injectAssetCss = (): void => {
-      const doc = editor.Canvas.getDocument();
-      if (doc === undefined || doc === null || registry === undefined) return;
-      let el = doc.getElementById("ow-asset-css");
-      if (el === null) {
-        el = doc.createElement("style");
-        el.id = "ow-asset-css";
-        doc.head.appendChild(el);
-      }
-      el.textContent = registry.css();
-    };
-    editor.on("canvas:frame:load", injectAssetCss);
-    const offRegistry = registry?.onChange(injectAssetCss);
+    const unbind = registry === undefined ? () => undefined : bindCanvasImages(editor, (sha) => registry.display(sha));
+    const offRegistry = registry?.onChange(() => refreshCanvasImages(editor));
 
     editor.loadProjectData(structuredClone(initial.data) as never);
     editor.UndoManager.clear();
     editor.clearDirtyCount();
 
     const sync = (): void => {
-      // A project load can rebuild the canvas frame; restore the image styles if so.
-      if (registry !== undefined && editor.Canvas.getDocument()?.getElementById("ow-asset-css") === null) injectAssetCss();
       const um = editor.UndoManager;
       setView((v) => ({
         ...v,
@@ -87,9 +74,11 @@ export function useGrapesEditor(container: React.RefObject<HTMLDivElement | null
     editor.on("update component:toggled component:update component:add component:remove component:styleUpdate undo redo device:select", sync);
     editor.on("load", sync);
     sync();
-    injectAssetCss();
+    editor.on("canvas:frame:load", () => refreshCanvasImages(editor));
+    refreshCanvasImages(editor);
     return () => {
       offRegistry?.();
+      unbind();
       editor.destroy();
       editorRef.current = null;
     };

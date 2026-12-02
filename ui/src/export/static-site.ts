@@ -24,7 +24,7 @@
 import { DIGEST_HEX, sniffImage, type AllowedImageMime } from "../../../shared/image-sniff.ts";
 import { assetPath, byPath, sha256Hex } from "../portable/backup.ts";
 import { ID_PATTERN, INLINE_TAGS, LIMITS, STYLE_PROPS, TAGS, TEXT_TYPES, type OwType } from "../project/schema.ts";
-import { siteBaseCss, type SiteKind } from "../project/site-styles.ts";
+import { IMAGE_DECLARATIONS, siteBaseCss, type SiteKind } from "../project/site-styles.ts";
 import { assetRefsOf, validateProject, type ValidatedProject } from "../project/validate.ts";
 import { checkLinkUrl, checkPlainText, checkStyleProperty } from "../project/values.ts";
 
@@ -197,7 +197,8 @@ function html(name: string, lang: string, project: ValidatedProject, ctx: Ctx): 
 
 // ---- CSS ---------------------------------------------------------------------
 
-const EXPORT_IMAGE_CSS = ".ow-image { display: block; max-width: 100%; height: auto; object-fit: contain; margin: 0 0 16px; }";
+// Byte-identical to v1 (IMP-1B moved the declarations to project/site-styles.ts for the canvas).
+const EXPORT_IMAGE_CSS = `.ow-image { ${IMAGE_DECLARATIONS} }`;
 
 function css(project: ValidatedProject): string {
   let out = "/* Base styles (OpenWeb Studio components) */\n";

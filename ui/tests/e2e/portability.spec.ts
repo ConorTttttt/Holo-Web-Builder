@@ -438,10 +438,11 @@ test("a second installation (another agent) imports, edits and saves the website
     .evaluateAll(async (els) =>
       Promise.all(
         els.map(async (n) => {
-          const m = /^url\("(blob:[^"]+)"\)$/.exec(getComputedStyle(n).backgroundImage);
-          if (m === null) return 0;
+          // IMP-1B: a stored picture is a real canvas <img> with a same-origin blob: URL.
+          const src = n instanceof HTMLImageElement ? n.getAttribute("src") ?? "" : "";
+          if (!/^blob:http:\/\/127\.0\.0\.1:\d+\//.test(src)) return 0;
           const img = new Image();
-          img.src = m[1] as string;
+          img.src = src;
           await img.decode();
           return img.naturalWidth;
         }),
