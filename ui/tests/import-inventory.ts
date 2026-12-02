@@ -6,7 +6,7 @@ import { buildBackup, readBackup, sha256Hex } from "../src/portable/backup.ts";
 import { generateStaticSite } from "../src/export/static-site.ts";
 import { convertDocument } from "../src/importing/convert.ts";
 import { inspectFiles } from "../src/importing/inspect.ts";
-import { auditContent } from "./import-content-audit.ts";
+import { auditContent } from "../src/importing/audit.ts";
 import { extractZipEntry, readZipDirectory } from "../../shared/zip.ts";
 import { IMPORT_LIMITS, type Diagnostic } from "../src/importing/model.ts";
 
