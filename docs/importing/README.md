@@ -6,6 +6,7 @@ IMP-0 is an isolated feasibility study of converting externally authored source 
 - [Official Google source register and connector proposal](google-research.md)
 - [Component, CSS and design system compatibility](compatibility.md)
 - [IMP-0R acceptance report and IMP-1 prerequisites](imp-0r.md)
+- [**IMP-1B: image resolution, isolated optimiser, renderer parity (integration candidate)**](imp-1b.md) · [acceptance runbook](../imp1b-acceptance.md)
 - [**IMP-1A: real-fixture acceptance, isolated importer, Import website, Gate A/B register**](imp-1a.md)
 - [IMP-0L local acceptance: live conductor, faults, release, DNAs, register](imp-0l.md)
 - [Import execution boundary: isolated launcher-hosted process (implemented for Linux)](execution-boundary.md)

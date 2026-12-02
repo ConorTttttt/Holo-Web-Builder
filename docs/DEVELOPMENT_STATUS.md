@@ -68,3 +68,14 @@ Six supplied Stitch archives and 18 viewport documents have detached validation 
 - **Verification:** steps 08/21/27/33 fixed.
 - **No DNA change.**
 - **Awaiting owner release review.** [IMP-1A report](importing/imp-1a.md)
+
+## IMP-1B image resolution · 2 December 2026
+
+Branch `claude/imp1b-image-resolution` (from approved IMP-1A baseline `da7c2ee`). Integration
+candidate, **not accepted, not released**; website import stays off by default.
+Typed unresolved-image diagnostics (protocol v2), isolated jSquash optimiser in the existing
+sandbox, staged-candidate controller and review UI, canvas `<img>` renderer parity.
+Candidate `2329006`: `verify-imp1b` PASS 26/26 (nested `verify-imp1a` 14/14, `verify-m6` 35/35);
+STILL PNG 904,503 B and WebP 731,488 B, both lossless with exact RGBA; all six original fixtures
+pass; renderer 0 px over 702 + 180 + 24 measurements. Browser-chrome zoom BLOCKED; approved
+replacement files not supplied. Awaiting owner review. [Report](importing/imp-1b.md)

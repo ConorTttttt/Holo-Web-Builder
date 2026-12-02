@@ -93,3 +93,18 @@ One block per assignment. Update when you start, pause and finish. Keep it short
   - macOS/Windows sandboxes;
   - canvas image-size parity;
   - Profile 2 with DE-1.
+
+### IMP-1B integration and evidence closure
+
+- **Assignment / agent / branch:** IMP-1B / Claude Code / `claude/imp1b-image-resolution`
+  (worktree `/mnt/holochain/ows-imp1b`, from `da7c2ee`; `claude/imp0l-local-acceptance` untouched).
+- **Scope and files:** `shared/{unresolved-images,optimise-protocol,import-protocol}.ts`,
+  `scripts/launcher/import/` (child, host, endpoints, optimise-*), `ui/src/importing/`
+  (evidence, mapper, staged controller, image-review UI), `ui/src/screens/ImportWebsiteDialog.tsx`,
+  `ui/src/editor/` (canvas `<img>`), tests, `scripts/verify-imp1b.sh`, docs. No DNA, backup,
+  export-byte, release or CSP change. New exact build deps: `@jsquash/png|oxipng|webp`.
+- **Progress / tests run:** `verify-imp1b.sh` PASS 26/26 on `2329006` (nested imp1a 14/14,
+  m6 35/35). Earlier FAIL runs on `8dfe6d8`, `0968218` kept (test-harness causes, fixed).
+- **Outstanding / blockers:** owner review of the decisions in `docs/importing/imp-1b.md` §2;
+  approved replacement files; browser-chrome zoom (BLOCKED in headless Chromium). Not released.
+- **Commits / PRs:** see the branch; no PR opened.
