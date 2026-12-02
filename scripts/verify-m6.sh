@@ -26,7 +26,8 @@ step 04-sweettest                npm test
 step 05-typecheck                npm run typecheck
 step 06-cargo-fmt                bash -c "cargo fmt --all -- --check && cargo fmt --manifest-path $EXP/Cargo.toml --all -- --check"
 step 07-clippy-wasm              npm run lint:zomes -- -- -D warnings
-step 08-unit-vitest              npm run test:unit
+# The lab-bridge suite starts the real launcher, which needs ui/dist: build it first (fresh checkouts).
+step 08-unit-vitest              bash -c 'npm run build:ui && npm run build:import-child && npm run test:unit'
 step 09-fixtures-stable          bash -c 'node ui/tests/fixtures/archives/generate.ts && git status --porcelain ui/tests/fixtures | tee /dev/stderr | (! grep .)'
 step 10-ui-build                 npm run build:ui
 step 11-e2e-playwright-host      bash -c 'cd ui && npx playwright test'
@@ -61,6 +62,7 @@ step 29-npm-audit                npm audit --omit=optional
 advisory 30-cargo-audit-offline  bash -c 'command -v cargo-audit >/dev/null || { echo "cargo-audit not installed (user tool)"; exit 77; }; cargo audit --no-fetch --stale'
 step 31-artifact-scan            node scripts/scan-artifacts.ts
 step 32-git-history-scan         node --input-type=module -e 'import { execFileSync } from "node:child_process"; import { scanText } from "./scripts/lib/artifact-scan.ts"; const f = scanText(execFileSync("git", ["log","-p","--all","--no-color"], { maxBuffer: 1 << 30, encoding: "utf8" }), "git-history"); console.log(JSON.stringify(f.map((x) => [x.category, x.count]))); process.exit(f.length ? 1 : 0);'
-step 33-no-processes-left        bash -c '! pgrep -af "openweb-studio/[.]dev/.*(conductor-config|caddy)"'
+# Only THIS checkout's runtime processes count; another installation's conductor is never reported.
+step 33-no-processes-left        bash scripts/lib/check-owned-processes.sh
 step 34-dna-hashes-final         bash -c "$hashes"
 verify_finish

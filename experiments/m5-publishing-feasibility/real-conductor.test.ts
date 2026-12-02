@@ -17,7 +17,7 @@
  */
 import { AdminWebsocket, AppWebsocket, decodeHashFromBase64, type CellId } from "@holochain/client";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, expect, it } from "vitest";
 import { fixtureProject, opId, uuid, withImage } from "../../ui/src/domain/repository-contract";
@@ -231,5 +231,6 @@ it("an M4 data directory keeps its complete signed history when a publishing app
     dataDirBytes: dirBytes(path.join(ROOT, stateDir, "c")),
     m4LauncherAfterRollback: L2.safeLog().filter((l) => /CONDUCTOR_|installed|error|fail/i.test(l)),
   };
+  mkdirSync(path.join(ROOT, ".dev/logs/m5"), { recursive: true }); // fresh checkouts have no log directory yet
   writeFileSync(path.join(ROOT, `.dev/logs/m5/feasibility-real${phase2Bin ? "-candidate" : ""}.json`), JSON.stringify(report, null, 2) + "\n");
 }, 600_000);

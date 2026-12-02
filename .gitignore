@@ -40,6 +40,8 @@
 
 # Representative synthetic release fixtures (M5): website files ZIPs are committed on purpose.
 !/ui/tests/fixtures/verification/*.zip
+# verify-m6 step 27: the synthetic hosting-lab release (Hillside Bakery) whose evidence JSON is committed beside it.
+!/ui/tests/fixtures/hosting/release-v1-website.zip
 
 # Unsent security-disclosure material: local only, never commit or push
 /docs/upstream-drafts/
