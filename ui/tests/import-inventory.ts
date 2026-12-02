@@ -6,7 +6,8 @@ import { buildBackup, readBackup, sha256Hex } from "../src/portable/backup.ts";
 import { generateStaticSite } from "../src/export/static-site.ts";
 import { convertDocument } from "../src/importing/convert.ts";
 import { inspectFiles } from "../src/importing/inspect.ts";
-import { readZipDirectory } from "../../shared/zip.ts";
+import { auditContent } from "./import-content-audit.ts";
+import { extractZipEntry, readZipDirectory } from "../../shared/zip.ts";
 import { IMPORT_LIMITS, type Diagnostic } from "../src/importing/model.ts";
 
 const hist = (items: readonly Diagnostic[]) => Object.fromEntries([...new Set(items.map((item) => item.code))].sort().map((code) =>
@@ -35,12 +36,19 @@ for (const path of process.argv.slice(2)) {
     const exported = candidate.ok ? await generateStaticSite({
       name: "Research candidate", lang: candidate.language || "en", project: candidate.project, images: candidate.assets,
     }) : null;
+    const member = layout.ok ? layout.entries.find((entry) => entry.path === doc.id) : undefined;
+    const original = member ? await extractZipEntry(bytes, member, IMPORT_LIMITS.sourceBytes) : undefined;
+    const sourceBytes = original?.ok ? original.data : bytes;
+    const inspectionDiagnostics = inspected.diagnostics.filter((item) => item.document === doc.id);
+    const content = candidate.ok ? auditContent(new TextDecoder("utf-8", { fatal: true }).decode(sourceBytes), doc, candidate.project,
+      [...inspectionDiagnostics, ...candidate.diagnostics]) : [];
     documents.push({
       path: doc.id, bytes: doc.bytes, sha256: doc.sha256, language: doc.language, direction: doc.direction,
       widthHint: doc.widthHint, viewportSource: doc.widthHint ? "filename" : undefined, inventory: doc.inventory,
       tailwind: { requested: doc.tailwind.requested, configExtracted: doc.tailwind.config !== undefined,
         plugins: doc.tailwind.plugins, rejectedClasses: doc.tailwind.rejectedClasses },
-      inspection: hist(inspected.diagnostics.filter((item) => item.document === doc.id)),
+      inspection: hist(inspectionDiagnostics),
+      content,
       conversion: { native: summary, diagnostics: hist(candidate.diagnostics), ms: conversionMs,
         backupBytes: backup?.ok ? backup.backup.bytes.length : null, reopened: reopened?.ok ?? false,
         exportBytes: exported?.ok ? exported.site.totalBytes : null },

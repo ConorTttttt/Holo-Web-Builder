@@ -155,6 +155,38 @@ describe("detached website import", () => {
     expect(result.diagnostics.filter((issue) => issue.code === "TOKEN_DOCUMENT_REJECTED")).toHaveLength(3);
   });
 
+  it("keeps partial findings visible but refuses a candidate after a rejected companion", async () => {
+    const inspected = await inspectFiles([file("index.html", "<h1>Valid source</h1>"), file("invalid.css", "h1 {")]);
+    expect(inspected.documents).toHaveLength(1);
+    expect(convertDocument(inspected, "index.html")).toMatchObject({
+      ok: false, diagnostics: [expect.objectContaining({ code: "BATCH_NOT_CONFIRMABLE" })],
+    });
+  });
+
+  it("clears earlier staged resources when diagnostics exhaust the batch budget", async () => {
+    const inspected = await inspectFiles([file("a.html", '<img src="https://example.invalid/image">'),
+      file("z.html", "<p onclick=''>Local text</p>".repeat(3_010))]);
+    expect(inspected.documents).toEqual([]);
+    expect(inspected.resources).toEqual([]);
+    expect(inspected.assets).toEqual([]);
+    expect(inspected.diagnostics.at(-1)).toMatchObject({ code: "IMPORT_LIMIT", reason: "diagnostics" });
+  });
+
+  it("reports unsupported source visibility on CSS-hidden inline content", async () => {
+    const { candidate } = await candidateFrom(file("index.html",
+      `<style>.concealed{display:none}@media(max-width:600px){.conditional{visibility:hidden}}</style>
+      <p>Visible <span class="concealed">Temporarily hidden</span><span class="conditional">May be hidden</span></p>`));
+    expect(candidate.diagnostics.filter((item) => item.code === "VISIBILITY_REVIEW")).toHaveLength(2);
+    expect(JSON.stringify(candidate.project.data)).toContain("Temporarily hidden");
+  });
+
+  it("does not resolve a fragment when a flattened inline node has the same source identifier", async () => {
+    const { candidate } = await candidateFrom(file("index.html",
+      '<h1 id="repeat">Heading</h1><p><span id="repeat">Text</span></p><a href="#repeat">Link</a>'));
+    expect(candidate.diagnostics.map(({ code }) => code)).toEqual(expect.arrayContaining(["DUPLICATE_ANCHOR", "LINK_REVIEW"]));
+    expect(JSON.stringify(candidate.project.data)).not.toContain('"href"');
+  });
+
   it("honours cancellation and never projects a batch beyond traversal limits", async () => {
     const controller = new AbortController();
     controller.abort();

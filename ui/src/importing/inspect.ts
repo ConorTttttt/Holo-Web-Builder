@@ -321,6 +321,10 @@ export async function inspectFiles(input: readonly ImportFile[], signal?: AbortS
     // Refuse conversion of a batch that exceeded a hard budget.
     result.documents.length = 0;
     result.assets.length = 0;
+    result.resources.length = 0;
+    result.stylesheets.length = 0;
+    result.tokenFiles.length = 0;
+    result.comparisons.length = 0;
     result.diagnostics = result.diagnostics.slice(0, limits.diagnostics - 1);
     report(result.diagnostics, "batch", "IMPORT_LIMIT", "rejected", "inspection budget", error.boundary, "none");
   }

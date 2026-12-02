@@ -137,8 +137,8 @@ function projectValue(property: string, value: string, custom: ReadonlyMap<strin
 }
 
 /** Resolve only the unconditional supported selector subset. Unsupported rules remain in the IR. */
-export function resolveStyles(doc: SourceDocument, diagnostics: Diagnostic[]): { styles: Map<string, Record<string, string>>; equalGrids: Map<string, number>; positioned: Set<string> } {
-  const selectors: { parts: Selector[]; rule: SourceRule; specificity: [number, number, number] }[] = [];
+export function resolveStyles(doc: SourceDocument, diagnostics: Diagnostic[]): { styles: Map<string, Record<string, string>>; equalGrids: Map<string, number>; positioned: Set<string>; hidden: Set<string> } {
+  const selectors: { parts: Selector[]; rule: SourceRule; specificity: [number, number, number]; conditionalHide: boolean }[] = [];
   const unmatchedClasses = new Set(doc.inventory.classes);
   const count = Object.values(doc.inventory.tags).reduce((a, b) => a + b, 0);
   let work = 0;
@@ -149,12 +149,14 @@ export function resolveStyles(doc: SourceDocument, diagnostics: Diagnostic[]): {
     if (rule.origin === "utilities") {
       for (const part of parts.flat()) if (part.type === SelectorType.Attribute && part.name === "class") unmatchedClasses.delete(part.value);
     }
-    if (rule.conditions.length) continue;
+    const conditionalHide = rule.conditions.length > 0 && rule.declarations.some(({ property, value }) =>
+      property === "display" && /^none$/i.test(value) || property === "visibility" && /^(?:hidden|collapse)$/i.test(value));
+    if (rule.conditions.length && !conditionalHide) continue;
     for (const selector of parts) {
       if (!recognised(selector)) continue;
       work += count * selector.reduce((cost, part) => part.type === SelectorType.Descendant ? cost * 64 : cost + 1, 1) + count * rule.declarations.length;
       if (work > limits.cascadeWork) throw new ImportLimit("selector matching work");
-      selectors.push({ parts: selector, rule, specificity: [
+      selectors.push({ parts: selector, rule, conditionalHide, specificity: [
         selector.filter((p) => p.type === SelectorType.Attribute && p.name === "id").length,
         selector.filter((p) => p.type === SelectorType.Attribute && p.name === "class").length,
         selector.filter((p) => p.type === SelectorType.Tag).length,
@@ -171,6 +173,7 @@ export function resolveStyles(doc: SourceDocument, diagnostics: Diagnostic[]): {
   const out = new Map<string, Record<string, string>>();
   const equalGrids = new Map<string, number>();
   const positioned = new Set<string>();
+  const hidden = new Set<string>();
   const reported = new Set<string>();
   function visit(subject: Subject, parent: Record<string, string>, inheritedCustom: ReadonlyMap<string, string>) {
     const { node } = subject;
@@ -185,8 +188,14 @@ export function resolveStyles(doc: SourceDocument, diagnostics: Diagnostic[]): {
         }
       }
     }
-    for (const selector of selectors) if (matches(selector.parts, subject)) apply(selector.rule.declarations, selector.specificity, false);
+    for (const selector of selectors) {
+      if (!matches(selector.parts, subject)) continue;
+      if (selector.conditionalHide) hidden.add(node.id);
+      else apply(selector.rule.declarations, selector.specificity, false);
+    }
     if (node.attrs.style) apply(inlineCss(node.attrs.style, doc.id, diagnostics), [0, 0, 0], true);
+    if (/^none$/i.test(winners.get("display")?.value ?? "") ||
+      /^(?:hidden|collapse)$/i.test(winners.get("visibility")?.value ?? "")) hidden.add(node.id);
     const style: Record<string, string> = Object.fromEntries(Object.entries(parent).filter(([key, value]) =>
       inherited.has(key) && !((key === "font-size" || key === "letter-spacing" || key === "line-height") && /(?:em|%)$/.test(value) && !value.endsWith("rem"))));
     if ([...winners.keys()].some((key) => /^grid-(?:column|row|area)/.test(key)) ||
@@ -217,5 +226,5 @@ export function resolveStyles(doc: SourceDocument, diagnostics: Diagnostic[]): {
     for (const child of node.children) if (child.kind === "element") visit({ node: child, parent: subject }, style, custom);
   }
   visit({ node: doc.root }, {}, new Map());
-  return { styles: out, equalGrids, positioned };
+  return { styles: out, equalGrids, positioned, hidden };
 }

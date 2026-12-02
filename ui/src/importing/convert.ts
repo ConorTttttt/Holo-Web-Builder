@@ -32,14 +32,25 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
   const doc = inspection.documents.find((item) => item.id === documentId);
   const issue = (code: string, disposition: Diagnostic["disposition"], feature: string, reason: string, changes: Diagnostic["changes"],
     node?: SourceElement, replacement?: string) => report(diagnostics, documentId, code, disposition, feature, reason, changes, node?.offset, replacement);
+  if (inspection.diagnostics.some((item) => item.disposition === "rejected")) {
+    issue("BATCH_NOT_CONFIRMABLE", "rejected", "inspection", "Remove or repair rejected input and inspect the complete selection again.", "none");
+    return { ok: false, diagnostics };
+  }
   if (!doc) {
     issue("SOURCE_REQUIRED", "rejected", "source document", "Select one of the successfully inspected documents.", "none");
     return { ok: false, diagnostics };
   }
   try {
     const body = doc.root.children.find((node): node is SourceElement => node.kind === "element" && node.tag === "body");
-    const { styles, equalGrids, positioned } = resolveStyles(doc, diagnostics);
-    const anchors = new Map<string, string | null>();
+    const { styles, equalGrids, positioned, hidden } = resolveStyles(doc, diagnostics);
+    const anchors = new Map<string, string>();
+    const sourceIds = new Map<string, number>();
+    function countSourceIds(node: SourceElement) {
+      const id = node.attrs.id;
+      if (id) sourceIds.set(id, (sourceIds.get(id) ?? 0) + 1);
+      for (const child of node.children) if (child.kind === "element") countSourceIds(child);
+    }
+    if (body) countSourceIds(body);
     const digests = new Set<string>();
     const links: { node: SourceElement; component: Component; href: string }[] = [];
     const rules: { selectors: string[]; style: Record<string, string> }[] = [];
@@ -53,8 +64,7 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
       countNode();
       const id = register ? `imp-${node.id}` : `imp-text-${++textSequence}`;
       if (register && node.attrs.id) {
-        if (anchors.has(node.attrs.id)) {
-          anchors.set(node.attrs.id, null);
+        if ((sourceIds.get(node.attrs.id) ?? 0) > 1) {
           issue("DUPLICATE_ANCHOR", "decision", "anchor", "Several source elements have the same anchor. No ambiguous destination is assigned.", "interaction", node);
         } else anchors.set(node.attrs.id, id);
       }
@@ -73,12 +83,23 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
       return [{ type: "textnode", content: text }];
     }
 
+    function visibility(node: SourceElement) {
+      if (hidden.has(node.id) || node.attrs.hidden !== undefined || node.attrs["aria-hidden"] === "true" ||
+        node.classes.includes("hidden") || node.tag === "dialog" || (node.tag === "details" && node.attrs.open === undefined)) {
+        issue("VISIBILITY_REVIEW", "decision", "visibility",
+          "This source uses hiding or disclosure semantics. Its projected content may be visible.", "content", node);
+      }
+    }
+
     function flattened(nodes: SourceNode[], parent: SourceElement): Text[] {
       const out: Text[] = [];
       for (const node of nodes) {
         if (node.kind === "text") {
           out.push(...words(node.text, parent));
-        } else if (isIcon(node)) {
+          continue;
+        }
+        visibility(node);
+        if (isIcon(node)) {
           issue("ICON_FALLBACK_REQUIRED", "missing", "icon", "Icon-font ligature text is excluded.", "content", node, "Choose a native icon when available.");
         } else if (node.tag === "img") {
           issue("INLINE_IMAGE", "unsupported", "inline image", "A raster cannot be nested inside a native text component. Its description stays as text.", "content", node);
@@ -127,6 +148,7 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
         issue("ICON_FALLBACK_REQUIRED", "missing", "icon", "Icon-font ligature text is excluded.", "content", node, "Choose a native icon when available.");
         return undefined;
       }
+      visibility(node);
       if (node.interaction && node.interaction !== "link" || node.attrs.hidden !== undefined || node.attrs["aria-hidden"] === "true" || node.classes.includes("hidden")) {
         issue("INTERACTION_STATIC", "unsupported", "interaction", "Source interaction and hidden-state semantics are excluded. Available body text is staged for review.",
           "interaction", node, "Review which content should be visible or use a trusted native component when available.");
@@ -185,6 +207,7 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
         issue("GRID_TO_COLUMNS", "approximate", "equal grid", "Equal tracks become editable native columns with OpenWeb's 640 px stacking breakpoint.", "style", node);
         const grid = component("ow-columns", node);
         grid.components = childElements.map((child) => {
+          visibility(child);
           const column = component("ow-column", child);
           column.components = children(child.children, child, "ow-column");
           return column;
@@ -204,6 +227,7 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
       return item;
     }
 
+    if (body) visibility(body);
     const components = body ? children(body.children, body, "wrapper") : [];
     // Surface and size rules authored on the source body cannot be represented on the v1 wrapper.
     if (body && Object.keys(styles.get(body.id) ?? {}).length) {
@@ -242,6 +266,7 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
       issue("NO_NATIVE_CONTENT", "rejected", "project", "The source produced no editable components.", "none");
       return { ok: false, diagnostics };
     }
+    if (diagnostics.some((item) => item.disposition === "rejected")) return { ok: false, diagnostics };
     const validation = validateProject({
       assets: [], styles: rules, pages: [{ type: "main", id: "imported", frames: [{ id: "imported-frame",
         component: { type: "wrapper", components, head: { type: "head" }, docEl: { tagName: "html" },
