@@ -1,23 +1,34 @@
 /**
- * Website import (IMP-1A): the wire protocol between the launcher and its short-lived isolated
- * import process, and the browser-facing result DTOs. Pure and erasable TypeScript; shared by the
- * launcher, the child and the UI.
+ * Website import (IMP-1A, v2 since IMP-1B): the wire protocol between the launcher and its
+ * short-lived isolated import process, and the browser-facing result DTOs. Pure and erasable
+ * TypeScript; shared by the launcher, the child and the UI. TRANSIENT only: nothing here is a
+ * project, backup, export or release format.
  *
  * Frame = 4-byte big-endian header length + UTF-8 JSON header + raw payload.
- *   request  header: { v, op, attempt, source, files: [{ path, size }] }   payload: file bytes in order
- *   response header: { v, op, attempt, state, ... }                       payload: native backup (convert only)
+ *   request  header: { v, op, attempt, source, files: [{ path, size }] (+ optimise fields) }
+ *            payload: file bytes in order
+ *   response header: { v, op, attempt, state, ... }
+ *            payload: native backup (convert), original ++ candidate image (optimise), else none
+ * v2 (IMP-1B): every op carries v: 2 (v1 is refused, no fallback); convert replies add the
+ * required `unresolvedImages` (shared/unresolved-images.ts); new op `optimise`
+ * (shared/optimise-protocol.ts).
  * Every header is validated with exact key sets, closed enums, length caps and the attempt id;
  * anything else is a protocol error. The child never receives a filesystem path, only bytes.
  */
 import { checkZipPath } from "./zip.ts";
+import { checkUnresolvedImages, editablePlaceholderCount, type UnresolvedImage } from "./unresolved-images.ts";
+import { checkOptimiseFields, OPT, type OptimiseFields, type OptimiseResponseHeader } from "./optimise-protocol.ts";
 
+const OPT_PAYLOAD = OPT.inputBytes + OPT.assetBytes;
 export const IMPORT_PROTOCOL = {
-  version: 1,
+  version: 2,
   maxHeaderBytes: 512 * 1024,
   /** = IMPORT_LIMITS.expandedBytes: the whole selection. */
   maxRequestPayload: 16 * 1024 * 1024,
   /** A native backup is bounded by the backup limits; this is the transport cap. */
   maxBackupBytes: 8 * 1024 * 1024,
+  /** Optimise reply payload: the original (≤ 2 MiB) plus one proposal (≤ 1 MiB). */
+  maxOptimiseBytes: OPT_PAYLOAD,
   maxFiles: 96,
   maxDocuments: 24,
   maxDiagnostics: 3_000,
@@ -28,7 +39,7 @@ export const ATTEMPT_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const CODE = /^[A-Z][A-Z0-9_]{1,63}$/;
 export const DISPOSITIONS = ["exact", "faithful", "approximate", "decision", "unsupported", "missing", "unsafe", "rejected"] as const;
 export type WireDisposition = (typeof DISPOSITIONS)[number];
-export type ImportOp = "inspect" | "convert";
+export type ImportOp = "inspect" | "convert" | "optimise";
 
 export interface WireDiagnostic {
   code: string;
@@ -75,17 +86,19 @@ export interface ReviewFigures {
   duplicateNavigation: number;
 }
 
-export interface ImportRequestHeader {
-  v: 1;
-  op: ImportOp;
+export interface ImportRequestBase {
+  v: 2;
   attempt: string;
-  /** Selected source document (convert); null for inspect. */
+  /** Selected source document (convert, optimise); null for inspect. */
   source: string | null;
   files: { path: string; size: number }[];
 }
+export type ImportRequestHeader =
+  | (ImportRequestBase & { op: "inspect" | "convert" })
+  | (ImportRequestBase & { op: "optimise"; source: string } & OptimiseFields);
 export type ImportState = "ready" | "rejected" | "failed";
 export interface InspectResponseHeader {
-  v: 1;
+  v: 2;
   op: "inspect";
   attempt: string;
   state: ImportState;
@@ -97,7 +110,7 @@ export interface InspectResponseHeader {
   backupBytes: 0;
 }
 export interface ConvertResponseHeader {
-  v: 1;
+  v: 2;
   op: "convert";
   attempt: string;
   state: ImportState;
@@ -105,9 +118,11 @@ export interface ConvertResponseHeader {
   language: string;
   review: ReviewFigures | null;
   diagnostics: WireDiagnostic[];
+  /** IMP-1B: unresolved images of the candidate; [] unless state is "ready". */
+  unresolvedImages: UnresolvedImage[];
   backupBytes: number;
 }
-export type ImportResponseHeader = InspectResponseHeader | ConvertResponseHeader;
+export type ImportResponseHeader = InspectResponseHeader | ConvertResponseHeader | OptimiseResponseHeader;
 
 export function frame(header: unknown, payload: Uint8Array = new Uint8Array()): Uint8Array {
   const h = new TextEncoder().encode(JSON.stringify(header));
@@ -139,9 +154,12 @@ const text = (v: unknown, max: number): v is string => typeof v === "string" && 
 const count = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 const docId = (v: unknown): v is string => text(v, 512) && (v === "" || checkZipPath(v));
 
+const OPTIMISE_KEYS = ["resourceId", "originalSha256", "mode", "maxSide", "quality"] as const;
 export function checkRequest(h: unknown, payloadLength: number): ImportRequestHeader | null {
-  if (!plain(h) || !exact(h, ["v", "op", "attempt", "source", "files"]) || h["v"] !== 1) return null;
-  if (h["op"] !== "inspect" && h["op"] !== "convert") return null;
+  if (!plain(h) || h["v"] !== IMPORT_PROTOCOL.version) return null;
+  if (h["op"] !== "inspect" && h["op"] !== "convert" && h["op"] !== "optimise") return null;
+  if (!exact(h, ["v", "op", "attempt", "source", "files", ...(h["op"] === "optimise" ? OPTIMISE_KEYS : [])])) return null;
+  if (h["op"] === "optimise" && !checkOptimiseFields(h)) return null;
   if (typeof h["attempt"] !== "string" || !ATTEMPT_PATTERN.test(h["attempt"])) return null;
   if (h["op"] === "inspect" ? h["source"] !== null : !(docId(h["source"]) && h["source"] !== "")) return null;
   const files = h["files"];
@@ -162,7 +180,8 @@ function checkDiagnostics(v: unknown): v is WireDiagnostic[] {
   if (!Array.isArray(v) || v.length > IMPORT_PROTOCOL.maxDiagnostics) return false;
   for (const d of v as unknown[]) {
     if (!plain(d) || !exact(d, ["code", "disposition", "document", "feature", "reason", "changes"], ["offset", "replacement"])) return false;
-    if (!CODE.test(String(d["code"])) || !(DISPOSITIONS as readonly string[]).includes(String(d["disposition"]))) return false;
+    if (typeof d["code"] !== "string" || typeof d["disposition"] !== "string" || typeof d["changes"] !== "string") return false;
+    if (!CODE.test(d["code"]) || !(DISPOSITIONS as readonly string[]).includes(d["disposition"])) return false;
     if (!docId(d["document"]) || !text(d["feature"], 80) || !text(d["reason"], IMPORT_PROTOCOL.maxReason)) return false;
     if (!["none", "content", "style", "interaction"].includes(String(d["changes"]))) return false;
     if (d["offset"] !== undefined && !count(d["offset"])) return false;
@@ -183,10 +202,14 @@ function checkReview(v: unknown): v is ReviewFigures | null {
 }
 const RESOURCE_KEYS = ["embeddedImages", "localImages", "missingImages", "externalImages", "fonts", "icons", "stylesheets"] as const;
 
-/** Validate a child's response for THIS attempt and operation; null = protocol error (stale, foreign or malformed). */
-export function checkResponse(h: unknown, expected: { attempt: string; op: ImportOp }, payloadLength: number): ImportResponseHeader | null {
-  if (!plain(h) || h["v"] !== 1 || h["attempt"] !== expected.attempt || h["op"] !== expected.op) return null;
-  if (!["ready", "rejected", "failed"].includes(String(h["state"])) || !checkDiagnostics(h["diagnostics"])) return null;
+/**
+ * Validate a child's inspect/convert response for THIS attempt, operation and (convert) source;
+ * null = protocol error (stale, foreign or malformed). Optimise replies are checked by
+ * checkOptimiseResponse (shared/optimise-protocol.ts).
+ */
+export function checkResponse(h: unknown, expected: { attempt: string; op: "inspect" | "convert"; source?: string }, payloadLength: number): InspectResponseHeader | ConvertResponseHeader | null {
+  if (!plain(h) || h["v"] !== IMPORT_PROTOCOL.version || h["attempt"] !== expected.attempt || h["op"] !== expected.op) return null;
+  if (typeof h["state"] !== "string" || !["ready", "rejected", "failed"].includes(h["state"]) || !checkDiagnostics(h["diagnostics"])) return null;
   if (!Number.isSafeInteger(h["backupBytes"]) || h["backupBytes"] !== payloadLength) return null;
   if (expected.op === "inspect") {
     if (!exact(h, ["v", "op", "attempt", "state", "documents", "tokenFiles", "resources", "diagnostics", "backupBytes"]) || payloadLength !== 0) return null;
@@ -207,10 +230,15 @@ export function checkResponse(h: unknown, expected: { attempt: string; op: Impor
     if (!plain(r) || !exact(r, RESOURCE_KEYS) || !RESOURCE_KEYS.every((k) => count(r[k]))) return null;
     if ((h["state"] === "ready") !== docs.length > 0) return null;
   } else {
-    if (!exact(h, ["v", "op", "attempt", "state", "source", "language", "review", "diagnostics", "backupBytes"])) return null;
-    if (!docId(h["source"]) || !text(h["language"], 35) || !checkReview(h["review"])) return null;
+    if (!exact(h, ["v", "op", "attempt", "state", "source", "language", "review", "diagnostics", "unresolvedImages", "backupBytes"])) return null;
+    if (!docId(h["source"]) || (expected.source !== undefined && h["source"] !== expected.source) || !text(h["language"], 35) || !checkReview(h["review"])) return null;
     if ((h["state"] === "ready") !== payloadLength > 0 || (h["state"] === "ready") !== (h["review"] !== null)) return null;
     if (payloadLength > IMPORT_PROTOCOL.maxBackupBytes) return null;
+    const images = h["unresolvedImages"];
+    if (!checkUnresolvedImages(images)) return null;
+    if (h["state"] !== "ready") {
+      if (images.length !== 0) return null;
+    } else if ((h["review"] as ReviewFigures).placeholders !== editablePlaceholderCount(images)) return null;
   }
-  return h as unknown as ImportResponseHeader;
+  return h as unknown as InspectResponseHeader | ConvertResponseHeader;
 }

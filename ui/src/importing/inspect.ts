@@ -5,6 +5,7 @@ import { parseCss } from "./css.ts";
 import { IMPORT_LIMITS as limits, ImportLimit, report } from "./model.ts";
 import type { Data, ImportFile, Inspection, Resource, SourceDocument, SourceElement, SourceNode, SourceRule } from "./model.ts";
 import { compileUtilities, extractTailwind } from "./tailwind.ts";
+import { authoredAspectRatio, classifyRaster } from "./image-diagnostics.ts";
 import { inspectTokens } from "./tokens.ts";
 
 const htmlNamespace = "http://www.w3.org/1999/xhtml";
@@ -20,6 +21,8 @@ const add = (map: Record<string, number>, key: string) => { map[key] = (map[key]
 const encoder = new TextEncoder();
 const digest = (value: unknown) => sha256Hex(encoder.encode(JSON.stringify(value)));
 const isElement = (node: Html.Node): node is Html.Element => "tagName" in node;
+/** IMP-1B: landmark elements that name a section in image diagnostics (generated, never copied). */
+const LANDMARKS: Record<string, string> = { header: "Header", nav: "Nav", main: "Main", section: "Section", article: "Article", aside: "Aside", footer: "Footer", dialog: "Dialog", form: "Form", figure: "Figure" };
 
 function signatures(node: SourceNode): [unknown, unknown, unknown] {
   if (node.kind === "text") return ["text", node.text.replace(/\s+/g, " ").trim(), ""];
@@ -74,6 +77,12 @@ async function parseDocument(
   const fonts = new Set<string>();
   const icons = new Set<string>();
   const pending: { node: SourceElement; kind: Resource["kind"]; ref: string }[] = [];
+  // IMP-1B evidence: generated section labels, every <img>, outermost blocked inline SVGs.
+  const sectionCounts: Record<string, number> = Object.create(null) as Record<string, number>;
+  const images: SourceElement[] = [];
+  const vectors: { section: string; digest: string }[] = [];
+  const vectorSources: { section: string; text: string }[] = [];
+  let occurrences = 0;
   let requested = false;
   let config: Data | undefined;
   let configSeen = false;
@@ -88,7 +97,7 @@ async function parseDocument(
     rawRules.push({ source: css, path, offset });
   }
 
-  function visit(node: Html.Element, depth: number, blocked: boolean): SourceElement | undefined {
+  function visit(node: Html.Element, depth: number, blocked: boolean, parentSection: string): SourceElement | undefined {
     if (++count > limits.nodes || depth > limits.depth) throw new ImportLimit("HTML tree");
     const offset = node.sourceCodeLocation?.startOffset ?? 0;
     const tag = node.tagName.toLowerCase();
@@ -118,8 +127,15 @@ async function parseDocument(
     } else if (here && !blocked) {
       report(diagnostics, id, "HTML_SUBTREE_BLOCKED", "unsupported", tag === "svg" ? "inline SVG" : "embedded content",
         "This subtree has no approved native representation.", "content", offset);
+      if (tag === "svg") {
+        const loc = node.sourceCodeLocation;
+        vectorSources.push({ section: parentSection, text: loc ? source.slice(loc.startOffset, loc.endOffset) : `svg@${offset}` });
+      }
     }
-    const element: SourceElement = { kind: "element", id: `source-${count}`, tag, offset, attrs, classes: [], children: [] };
+    const landmark = !here && Object.hasOwn(LANDMARKS, tag) ? LANDMARKS[tag]! : undefined;
+    if (landmark !== undefined) sectionCounts[landmark] = (sectionCounts[landmark] ?? 0) + 1;
+    const section = tag === "body" ? "Body" : landmark !== undefined ? `${landmark} ${sectionCounts[landmark]}` : parentSection;
+    const element: SourceElement = { kind: "element", id: `source-${count}`, tag, offset, attrs, classes: [], children: [], section };
     if (Object.hasOwn(interactive, tag)) element.interaction = interactive[tag]!;
     if (get("role") === "tab" || get("role") === "tabpanel") element.interaction = "tabs";
     for (const attr of node.attrs) {
@@ -186,7 +202,13 @@ async function parseDocument(
       if (tag === "meta" && get("http-equiv")) report(diagnostics, id, "META_DIRECTIVE_BLOCKED", "unsafe", "metadata", "Browser directives are discarded.", "interaction", offset);
       const src = get("src");
       if (src) pending.push({ node: element, kind: tag === "img" ? "image" : tag === "source" ? "responsive" : "other", ref: src });
+      if (tag === "img") {
+        images.push(element);
+        const aspect = /(?:^|;)\s*aspect-ratio\s*:\s*([^;!]{1,64})/i.exec(get("style") ?? "")?.[1]?.trim();
+        element.authoredRatio = authoredAspectRatio(aspect, get("width"), get("height"));
+      }
       const srcset = get("srcset");
+      if (srcset && tag === "img") element.responsive = true;
       if (srcset) {
         for (const ref of imageSet(srcset)) pending.push({ node: element, kind: "responsive", ref });
         report(diagnostics, id, "RESPONSIVE_IMAGE_UNSUPPORTED", "unsupported", "srcset", "Responsive image candidates are inventoried. Only the img source can reach native v1.", "style", offset);
@@ -195,17 +217,21 @@ async function parseDocument(
     const children = tag === "template" && "content" in node ? (node as Html.Template).content.childNodes : node.childNodes;
     for (const child of children) {
       if (isElement(child)) {
-        const converted = visit(child, depth + 1, here);
+        const converted = visit(child, depth + 1, here, section);
         if (converted) element.children.push(converted);
       } else {
         if (++count > limits.nodes) throw new ImportLimit("HTML nodes");
         if (!here && "value" in child && tag !== "style") element.children.push({ kind: "text", text: child.value });
       }
     }
+    // <picture> with <source> candidates: its <img> is a responsive image (only its src reaches v1).
+    if (tag === "picture" && element.children.some((c) => c.kind === "element" && c.tag === "source")) {
+      for (const c of element.children) if (c.kind === "element" && c.tag === "img") c.responsive = true;
+    }
     return here || ["style", "link", "meta"].includes(tag) ? undefined : element;
   }
 
-  const tree = visit(root, 1, false);
+  const tree = visit(root, 1, false, "Document");
   if (!tree) return undefined;
   if (requested) report(diagnostics, id, "TAILWIND_PROFILE", "approximate", "Tailwind reset",
     "Uses pinned v3 core utilities. Tailwind preflight and browser CDN defaults are excluded.", "style");
@@ -249,12 +275,22 @@ async function parseDocument(
       report(diagnostics, id, "STYLESHEET_FORMAT", "unsupported", "stylesheet", "Local stylesheet needs a CSS source file.", "style", item.node.offset);
     }
     const result = await discover(inspection, files, id, item.node.offset, item.kind, item.ref, cache);
+    if (item.kind === "image" && item.node.tag === "img" && item.node.imageCheck === undefined) {
+      const path = result.origin === "local" ? localPath(id, item.ref) : undefined;
+      item.node.imageCheck = classifyRaster(result, item.ref, path, path === undefined ? undefined : files.get(path), { document: id, occurrence: `finding-${++occurrences}` });
+    }
     if (item.kind === "image") {
       item.node.imageSourceDigest = result.sha256 ?? await sha256Hex(encoder.encode(item.ref));
       if (result.asset) item.node.attrs.src = result.asset;
       if (result.asset) report(diagnostics, id, "RASTER_EXTRACTED", "faithful", "image", "Validated local raster bytes are addressed by digest.", "none", item.node.offset);
     }
   }
+  // An <img> without a usable src: responsive candidates only, or nothing at all.
+  for (const img of images) {
+    if (img.imageCheck !== undefined) continue;
+    img.imageCheck = { reason: img.responsive ? "unsupported_responsive_image" : "invalid_image", identity: { kind: "occurrence", document: id, occurrence: `finding-${++occurrences}` }, dimensions: null };
+  }
+  for (const v of vectorSources) vectors.push({ section: v.section, digest: await sha256Hex(encoder.encode(v.text)) });
   const stack = [tree];
   while (stack.length) {
     const element = stack.pop()!;
@@ -272,7 +308,7 @@ async function parseDocument(
   const width = id.match(/(?:^|[_-])(\d{3,4})px(?=[_./-]|$)/i)?.[1];
   const [structure, content, style] = signatures(tree);
   return {
-    id, bytes: file.bytes.length, sha256: await sha256Hex(file.bytes), root: tree, stylesheet, inventory, language, direction,
+    id, bytes: file.bytes.length, sha256: await sha256Hex(file.bytes), root: tree, stylesheet, inventory, language, direction, vectors,
     ...(width ? { widthHint: Number(width) } : {}),
     tailwind: { requested, plugins: [...plugins].sort(), rejectedClasses, ...(config === undefined ? {} : { config }) },
     structureDigest: await digest(structure),

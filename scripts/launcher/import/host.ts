@@ -15,14 +15,21 @@
  *                                 processes, no workers, no addons; no eval; V8 heap cap.
  * Input and output are length-framed bytes on stdin/stdout (shared/import-protocol.ts), both capped.
  * The returned native backup is re-read with the product's strict reader before anyone sees it.
+ * IMP-1B: convert replies' unresolved-image records are checked against that re-read project
+ * (checkImageReferences); optimise replies are checked structurally and by digest here
+ * (validateOptimiseReply), independently of the child's own self-check.
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import path from "node:path";
-import { appError, type AppError } from "../../../shared/app-errors.ts";
+import { appError, type AppError, type Operation } from "../../../shared/app-errors.ts";
 import { ATTEMPT_PATTERN, checkResponse, frame, IMPORT_PROTOCOL, unframe, type ConvertResponseHeader, type ImportOp, type InspectResponseHeader } from "../../../shared/import-protocol.ts";
+import { checkOptimiseResponse, OPT, type OptimiseFields, type OptimiseResponseHeader } from "../../../shared/optimise-protocol.ts";
+import { checkImageReferences } from "../../../shared/unresolved-images.ts";
+import { IMAGE_LIMITS, sniffImage } from "../../../shared/image-sniff.ts";
+import { inspectRaster } from "./optimise-container.ts";
 import { checkInputSizes } from "../../../ui/src/importing/isolated.ts";
 import { readBackup } from "../../../ui/src/portable/backup.ts";
 
@@ -148,7 +155,34 @@ export interface FileBytes { path: string; bytes: Uint8Array }
 export type HostOutcome =
   | { ok: true; op: "inspect"; header: InspectResponseHeader }
   | { ok: true; op: "convert"; header: ConvertResponseHeader; backup: Uint8Array }
+  | { ok: true; op: "optimise"; header: OptimiseResponseHeader; original: Uint8Array; candidate: Uint8Array }
   | { ok: false; error: AppError };
+
+const operationOf = (op: ImportOp): Operation => (op === "inspect" ? "import.inspect" : op === "convert" ? "import.convert" : "import.optimise");
+const digestOf = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
+
+/**
+ * Independent launcher check of an optimise reply (the child already self-checked): binding,
+ * digests of BOTH images, strict container facts equal to the report, native sniff of the
+ * proposal (≤ 1 MiB, one frame, same type and size). The host does not decode pixels; pixel
+ * equality is the isolated child's measurement and is labelled as such.
+ */
+export function validateOptimiseReply(header: OptimiseResponseHeader, original: Uint8Array, candidate: Uint8Array): boolean {
+  if (header.state !== "ready") return original.length === 0 && candidate.length === 0;
+  const p = header.proposal;
+  try {
+    if (digestOf(original) !== header.originalSha256 || digestOf(candidate) !== p.sha256) return false;
+    if (candidate.length > OPT.assetBytes || candidate.length > IMAGE_LIMITS.maxBytes) return false;
+    const a = inspectRaster(Buffer.from(original));
+    const c = inspectRaster(Buffer.from(candidate), OPT.assetBytes);
+    const sniff = sniffImage(candidate);
+    if (!sniff.ok || sniff.info.frames !== 1 || sniff.info.mime !== `image/${p.proposed.format}` || sniff.info.width !== p.proposed.width || sniff.info.height !== p.proposed.height) return false;
+    if (c.format !== p.proposed.format || c.width !== p.proposed.width || c.height !== p.proposed.height || c.metadata || c.colourProfile) return false;
+    return a.format === p.original.format && a.width === p.original.width && a.height === p.original.height && a.metadata === p.original.metadata && a.colourProfile === p.original.colourProfile;
+  } catch {
+    return false;
+  }
+}
 
 /** One import at a time per launcher. */
 let active: { attempt: string; kill: () => void } | null = null;
@@ -162,8 +196,8 @@ export function cancelAnyImport(): void {
   active?.kill();
 }
 
-export async function runImport(iso: Isolation, op: ImportOp, attempt: string, source: string | null, files: FileBytes[], deadlineMs: number = IMPORT_LIMITS_HOST.deadlineMs): Promise<HostOutcome> {
-  const operation = op === "inspect" ? "import.inspect" : "import.convert";
+export async function runImport(iso: Isolation, op: ImportOp, attempt: string, source: string | null, files: FileBytes[], deadlineMs: number = IMPORT_LIMITS_HOST.deadlineMs, optimise?: OptimiseFields): Promise<HostOutcome> {
+  const operation = operationOf(op);
   if (!iso.available) return { ok: false, error: appError("IMPORT_UNAVAILABLE", { operation }) };
   // The bundled child must still be the one that passed the startup self-test.
   let digest = "";
@@ -173,7 +207,7 @@ export async function runImport(iso: Isolation, op: ImportOp, attempt: string, s
     digest = "";
   }
   if (digest !== iso.childDigest) return { ok: false, error: appError("IMPORT_UNAVAILABLE", { operation }) };
-  return runChild(iso, CHILD_FILE, op, attempt, source, files, { ...IMPORT_LIMITS_HOST, deadlineMs });
+  return runChild(iso, CHILD_FILE, op, attempt, source, files, { ...IMPORT_LIMITS_HOST, deadlineMs }, optimise);
 }
 
 /**
@@ -181,11 +215,11 @@ export async function runImport(iso: Isolation, op: ImportOp, attempt: string, s
  * verified bundled child and the fixed limits; tests call it with hostile children. Not reachable
  * from any launcher endpoint.
  */
-export async function runChild(iso: Isolation, childFile: string, op: ImportOp, attempt: string, source: string | null, files: FileBytes[], L: Limits & { permission?: boolean }): Promise<HostOutcome> {
-  const operation = op === "inspect" ? "import.inspect" : "import.convert";
+export async function runChild(iso: Isolation, childFile: string, op: ImportOp, attempt: string, source: string | null, files: FileBytes[], L: Limits & { permission?: boolean }, optimise?: OptimiseFields): Promise<HostOutcome> {
+  const operation = operationOf(op);
   const deadlineMs = L.deadlineMs;
   if (!iso.available) return { ok: false, error: appError("IMPORT_UNAVAILABLE", { operation }) };
-  if (!ATTEMPT_PATTERN.test(attempt) || (op === "inspect") !== (source === null)) return { ok: false, error: appError("INVALID_INPUT", { operation }) };
+  if (!ATTEMPT_PATTERN.test(attempt) || (op === "inspect") !== (source === null) || (op === "optimise") !== (optimise !== undefined)) return { ok: false, error: appError("INVALID_INPUT", { operation }) };
   if (!checkInputSizes(files.map((f) => ({ path: f.path, size: f.bytes.length })))) return { ok: false, error: appError("OVERSIZED", { operation }) };
   if (active !== null) return { ok: false, error: appError("IMPORT_BUSY", { operation }) };
   const unit = `owimport-${randomBytes(9).toString("hex")}.scope`;
@@ -217,7 +251,8 @@ export async function runChild(iso: Isolation, childFile: string, op: ImportOp, 
   const payload = new Uint8Array(total);
   let at = 0;
   for (const f of files) (payload.set(f.bytes, at), (at += f.bytes.length));
-  child.stdin.end(frame({ v: 1, op, attempt, source, files: files.map((f) => ({ path: f.path, size: f.bytes.length })) }, payload));
+  const fields = optimise === undefined ? {} : { resourceId: optimise.resourceId, originalSha256: optimise.originalSha256, mode: optimise.mode, maxSide: optimise.maxSide, quality: optimise.quality };
+  child.stdin.end(frame({ v: IMPORT_PROTOCOL.version, op, attempt, source, files: files.map((f) => ({ path: f.path, size: f.bytes.length })), ...fields }, payload));
   const exit = await new Promise<string>((resolve) => child.on("close", (code, sig) => resolve(sig ?? `exit ${code}`)));
   clearTimeout(timer);
   spawnSync("systemctl", ["--user", "kill", "--signal=SIGKILL", unit], { timeout: 5_000 });
@@ -233,8 +268,17 @@ export async function runChild(iso: Isolation, childFile: string, op: ImportOp, 
   const aborted = exit === "SIGABRT" || exit === "exit 134";
   if (killed || (aborted && /heap out of memory|Reached heap limit/i.test(errHead))) return { ok: false, error: appError("IMPORT_MEMORY", { operation }) };
   if (exit !== "exit 0") return { ok: false, error: appError("IMPORT_FAILED", { operation }) };
+  if (op === "optimise") {
+    const f = unframe(new Uint8Array(Buffer.concat(out)), IMPORT_PROTOCOL.maxOptimiseBytes);
+    const h = f && checkOptimiseResponse(f.header, { attempt, ...optimise! }, f.payload.length);
+    if (!f || !h || h.state === "failed") return { ok: false, error: appError("IMPORT_FAILED", { operation }) };
+    const original = f.payload.slice(0, h.originalBytes);
+    const candidate = f.payload.slice(h.originalBytes, h.originalBytes + h.candidateBytes);
+    if (!validateOptimiseReply(h, original, candidate)) return { ok: false, error: appError("IMPORT_FAILED", { operation }) };
+    return { ok: true, op: "optimise", header: h, original, candidate };
+  }
   const f = unframe(new Uint8Array(Buffer.concat(out)), IMPORT_PROTOCOL.maxBackupBytes);
-  const h = f && checkResponse(f.header, { attempt, op }, f.payload.length);
+  const h = f && checkResponse(f.header, { attempt, op, ...(source === null ? {} : { source }) }, f.payload.length);
   if (!f || !h) return { ok: false, error: appError("IMPORT_FAILED", { operation }) };
   if (h.state === "failed") return { ok: false, error: appError("IMPORT_FAILED", { operation }) };
   if (h.op === "inspect") return { ok: true, op: "inspect", header: h };
@@ -242,6 +286,8 @@ export async function runChild(iso: Isolation, childFile: string, op: ImportOp, 
     // Independent validation with the product's strict backup reader (structure, project, images).
     const rb = await readBackup(f.payload);
     if (!rb.ok) return { ok: false, error: appError("IMPORT_FAILED", { operation }) };
+    // IMP-1B: every image record must match the candidate that was just independently re-read.
+    if (h.review === null || !checkImageReferences(h.unresolvedImages, rb.content.project.data, h.review.placeholders)) return { ok: false, error: appError("IMPORT_FAILED", { operation }) };
   }
   return { ok: true, op: "convert", header: h, backup: f.payload.slice() };
 }

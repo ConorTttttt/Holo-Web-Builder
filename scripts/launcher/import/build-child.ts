@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { build } from "vite";
+import { importCodecBytes } from "./optimise-build.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 export const CHILD_DIR = path.join(ROOT, "scripts/launcher/.build");
@@ -23,6 +24,8 @@ if (import.meta.main) {
       ssr: path.join(import.meta.dirname, "child.ts"), outDir: CHILD_DIR, emptyOutDir: true, minify: false, target: "node24",
       rollupOptions: { output: { format: "esm", entryFileNames: "import-child.mjs", codeSplitting: false } as never },
     },
+    // IMP-1B: the pinned jSquash WebAssembly codecs are embedded (no runtime file reads).
+    plugins: [importCodecBytes()],
   });
   const digest = createHash("sha256").update(readFileSync(CHILD_FILE)).digest("hex");
   writeFileSync(`${CHILD_FILE}.sha256`, `${digest}\n`);

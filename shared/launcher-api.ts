@@ -275,6 +275,22 @@ export interface ImportRunRequest {
   /** The person's selected files as bytes (never paths on this computer). */
   files: { path: string; dataBase64: string }[];
 }
+/**
+ * IMP-1B: optimise one oversized raster of the reviewed selection (same endpoint, same files and
+ * source as the conversion under review, plus the inert resource id and an optional pinned
+ * original digest). The reply carries the original and ONE proposal as base64, for review only.
+ */
+export interface ImportOptimiseRequest {
+  attempt: string;
+  op: "optimise";
+  source: string;
+  files: { path: string; dataBase64: string }[];
+  resourceId: string;
+  originalSha256: string | null;
+  mode: "png-lossless" | "webp-lossless" | "webp-lossy";
+  maxSide: number | null;
+  quality: number | null;
+}
 export interface ImportCancelRequest {
   attempt: string;
 }

@@ -167,6 +167,10 @@ export async function discover(
   }
   Object.assign(resource, cached);
   if (bytes.length > IMAGE_LIMITS.maxBytes) {
+    // IMP-1B: kept in memory (child only) so an explicit optimisation request can be bound to
+    // these exact supplied bytes. Never a native asset, never persisted.
+    if (inspection.oversized === undefined) inspection.oversized = new Map();
+    if (inspection.oversized.size < 64) inspection.oversized.set(resource.sha256, bytes);
     report(diagnostics, document, "IMAGE_TOO_LARGE", "decision", kind,
       `${bytes.length} decoded bytes exceed the ${IMAGE_LIMITS.maxBytes}-byte native image limit.`, "style", location,
       "Keep the original. Supply a smaller local copy after comparing dimensions and visual quality.");

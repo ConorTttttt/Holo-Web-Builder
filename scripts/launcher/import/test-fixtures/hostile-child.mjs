@@ -21,7 +21,7 @@ process.stdin.on("end", async () => {
   const h = JSON.parse(all.subarray(4, 4 + all.readUInt32BE(0)).toString("utf8"));
   const mode = String(h.source ?? "").replace(/\.html$/, "");
   const reply = (diagnostics, extra = {}) =>
-    process.stdout.write(frame({ v: 1, op: "convert", attempt: h.attempt, state: "rejected", source: h.source, language: "", review: null, diagnostics, backupBytes: 0, ...extra }), () => process.exit(0));
+    process.stdout.write(frame({ v: 2, op: "convert", attempt: h.attempt, state: "rejected", source: h.source, language: "", review: null, diagnostics, unresolvedImages: [], backupBytes: 0, ...extra }), () => process.exit(0));
   const probe = (feature, reason) => ({ code: "PROBE", disposition: "unsafe", document: "", feature, reason: String(reason).slice(0, 400), changes: "none" });
   const attempt = async (fn) => {
     try {
@@ -73,7 +73,7 @@ process.stdin.on("end", async () => {
   if (mode === "smuggle") return reply([{ ...probe("x", "y"), html: "<b>" }]);
   if (mode === "fake-backup") {
     const junk = Buffer.from("PK\u0003\u0004 not a backup");
-    return process.stdout.write(frame({ v: 1, op: "convert", attempt: h.attempt, state: "ready", source: h.source, language: "en", diagnostics: [], backupBytes: junk.length,
+    return process.stdout.write(frame({ v: 2, op: "convert", attempt: h.attempt, state: "ready", source: h.source, language: "en", diagnostics: [], unresolvedImages: [], backupBytes: junk.length,
       review: { textOriginal: 1, textShared: 1, textRetention: 1, headingsOriginal: 0, headingsNative: 0, linksOriginal: 0, linksNative: 0, imagesOriginal: 0, imagesNative: 0, placeholders: 0, groupsOmitted: 0, duplicateNavigation: 0 } }, junk), () => process.exit(0));
   }
   if (mode === "crash") process.abort();

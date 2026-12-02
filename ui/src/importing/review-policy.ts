@@ -10,6 +10,7 @@
  * publication approval.
  */
 import type { ConvertResponseHeader, InspectResponseHeader, WireDiagnostic } from "../../../shared/import-protocol";
+import { partitionImageDiagnostics } from "../../../shared/unresolved-images";
 
 /** Below this share of source words carried over, the conversion is refused as badly degraded. */
 export const REFUSE_TEXT_RETENTION = 0.8;
@@ -37,7 +38,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 export function reviewImport(
   inspect: Pick<InspectResponseHeader, "tokenFiles" | "resources">,
-  convert: Pick<ConvertResponseHeader, "state" | "review" | "diagnostics">,
+  convert: Pick<ConvertResponseHeader, "state" | "review" | "diagnostics" | "unresolvedImages">,
   preview: PreviewMeasure | null,
 ): ReviewOutcome {
   const refusals: string[] = [];
@@ -45,6 +46,10 @@ export function reviewImport(
   const information: Finding[] = [];
   const d = convert.diagnostics;
   const r = convert.review;
+  // IMP-1B: image findings come from the typed records, never from generic codes: editable
+  // placeholders, other raster limitations and decorative notices are counted separately.
+  const images = partitionImageDiagnostics(convert.unresolvedImages);
+  const refs = (list: typeof images.editableMissing, state?: string) => list.reduce((n, x) => n + x.componentRefs.filter((c) => state === undefined || c.state === state).length, 0);
   if (convert.state !== "ready" || r === null) refusals.push("The selected page could not be converted into an editable website.");
   const rejected = d.filter((x) => x.disposition === "rejected");
   if (rejected.length > 0) refusals.push(`${plural(rejected.length, "problem")} in the files must be fixed first (for example a file that is too large or not valid).`);
@@ -59,7 +64,7 @@ export function reviewImport(
     if (r.headingsNative < r.headingsOriginal) acknowledge.push({ id: "headings", title: "Some headings were not carried over", detail: `${r.headingsNative} of ${r.headingsOriginal} headings are in the editable page.`, count: r.headingsOriginal - r.headingsNative });
     if (r.linksNative < r.linksOriginal) acknowledge.push({ id: "links", title: "Some links no longer work as links", detail: `${r.linksNative} of ${r.linksOriginal} links are working links. The others became plain text or lost the area they wrapped (for example a whole card). Check navigation before publishing.`, count: r.linksOriginal - r.linksNative });
     if (r.duplicateNavigation > 0) acknowledge.push({ id: "navigation", title: "Navigation appears twice", detail: "The original has a second menu (usually the mobile menu) that was hidden on some screens. In the editable page both are visible. Remove the one you do not want.", count: r.duplicateNavigation });
-    if (r.placeholders > 0) acknowledge.push({ id: "images", title: "Some images are missing", detail: `${plural(r.placeholders, "image")} could not be included (not supplied, on another website, or too large). They are shown as editable placeholders and are left out of exported and published websites until you choose a picture.`, count: r.placeholders });
+    if (r.placeholders > 0) acknowledge.push({ id: "images", title: "Some images are missing", detail: `${plural(r.placeholders, "image")} could not be included (not supplied, on another website, or too large). They are shown as editable placeholders and are left out of exported and published websites until you choose a picture. You can choose pictures for them below or later in the editor.`, count: r.placeholders });
   }
   const visibility = codes(d, "VISIBILITY_REVIEW");
   if (visibility > 0) acknowledge.push({ id: "visibility", title: "Hidden content may now be visible", detail: `${plural(visibility, "element")} could be hidden or shown differently in the original (menus, dialogs, collapsed panels, screen-size variants). In the editable page they are all shown.`, count: visibility });
@@ -67,8 +72,13 @@ export function reviewImport(
   if (linked > 0) acknowledge.push({ id: "linked", title: "Linked cards lost their link", detail: `${plural(linked, "link")} wrapped a whole card or block. The content was kept; the link was not.`, count: linked });
   const unresolved = codes(d, "LINK_REVIEW");
   if (unresolved > 0) acknowledge.push({ id: "unresolved", title: "Some links point nowhere", detail: `${plural(unresolved, "link")} had an empty, relative or unsupported destination and became plain text. Add a destination in the editor.`, count: unresolved });
-  const tooLarge = codes(d, "IMAGE_TOO_LARGE");
-  if (tooLarge > 0) acknowledge.push({ id: "too-large", title: "An image is too large", detail: `${plural(tooLarge, "image reference")} use a picture over 1 MiB. Make a smaller copy (for example save it as WebP), then choose it for the placeholder in the editor. Nothing is resized automatically.`, count: tooLarge });
+  const tooLarge = refs(images.editableMissing.filter((x) => x.reason === "oversized_image"), "placeholder");
+  if (tooLarge > 0) acknowledge.push({ id: "too-large", title: "An image is too large", detail: `${plural(tooLarge, "image")} exceed the size, pixel or frame limits for website images (1 MiB). You can ask for a smaller copy below, choose another picture, or keep the placeholder. Nothing is resized or replaced automatically.`, count: tooLarge });
+  const otherImages = refs(images.otherImageLimitations);
+  if (otherImages > 0) acknowledge.push({ id: "image-other", title: "Some image versions were not kept", detail: `${plural(otherImages, "image reference")} (alternative sizes of responsive images, or pictures inside text) could not be carried over. Where a valid picture was found it is kept.`, count: otherImages });
+  const decorative = images.decorative.filter((x) => x.reason !== "missing_font_icon");
+  const decorativeRefs = refs(decorative);
+  if (decorativeRefs > 0) acknowledge.push({ id: "decorative", title: "Decorative artwork is not included", detail: `${plural(decorativeRefs, "piece")} of decorative artwork (vector graphics, background pictures or gradients) cannot be shown in the editable page. These are not missing photos and have no placeholder.`, count: decorativeRefs });
   const interactions = codes(d, "INTERACTION_STATIC", "CONTROL_UNSUPPORTED", "HTML_SUBTREE_BLOCKED");
   if (interactions > 0) acknowledge.push({ id: "interactions", title: "Buttons, menus and forms do not work", detail: `${plural(interactions, "interactive element")} (menus, tabs, forms, dialogs, embedded content) became static content or were left out.`, count: interactions });
   const responsive = codes(d, "CSS_CONDITION", "UTILITY_SYNTAX_UNSUPPORTED", "UTILITY_CLASSES_UNRESOLVED", "CSS_SELECTOR_UNSUPPORTED", "CSS_VALUE_UNSUPPORTED", "BODY_STYLE_UNSUPPORTED");

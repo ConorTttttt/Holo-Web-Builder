@@ -136,8 +136,20 @@ function projectValue(property: string, value: string, custom: ReadonlyMap<strin
   return value;
 }
 
+/** IMP-1B: a background declaration that paints an image or gradient (not a plain colour). */
+export const paintsBackgroundImage = (property: string, value: string): boolean =>
+  (property === "background-image" || property === "background") && /\b(?:url|(?:repeating-)?(?:linear|radial|conic)-gradient|image-set|image|element|cross-fade)\s*\(/i.test(value);
+
+/** IMP-1B decorative-background evidence collected while resolving styles. */
+export interface BackgroundEvidence {
+  /** Element id → winning unsupported background value (never exported; hashed for identity). */
+  bound: Map<string, string>;
+  /** Background image/gradient values of rules that apply conditionally or to unsupported selectors. */
+  unbound: string[];
+}
+
 /** Resolve only the unconditional supported selector subset. Unsupported rules remain in the IR. */
-export function resolveStyles(doc: SourceDocument, diagnostics: Diagnostic[]): { styles: Map<string, Record<string, string>>; equalGrids: Map<string, number>; positioned: Set<string>; hidden: Set<string> } {
+export function resolveStyles(doc: SourceDocument, diagnostics: Diagnostic[], backgrounds?: BackgroundEvidence): { styles: Map<string, Record<string, string>>; equalGrids: Map<string, number>; positioned: Set<string>; hidden: Set<string> } {
   const selectors: { parts: Selector[]; rule: SourceRule; specificity: [number, number, number]; conditionalHide: boolean }[] = [];
   const unmatchedClasses = new Set(doc.inventory.classes);
   const count = Object.values(doc.inventory.tags).reduce((a, b) => a + b, 0);
@@ -151,7 +163,14 @@ export function resolveStyles(doc: SourceDocument, diagnostics: Diagnostic[]): {
     }
     const conditionalHide = rule.conditions.length > 0 && rule.declarations.some(({ property, value }) =>
       property === "display" && /^none$/i.test(value) || property === "visibility" && /^(?:hidden|collapse)$/i.test(value));
-    if (rule.conditions.length && !conditionalHide) continue;
+    const unboundBackground = () => {
+      if (!backgrounds) return;
+      for (const d of rule.declarations) if (paintsBackgroundImage(d.property, d.value)) backgrounds.unbound.push(d.value);
+    };
+    if (rule.conditions.length && !conditionalHide) {
+      unboundBackground();
+      continue;
+    }
     for (const selector of parts) {
       if (!recognised(selector)) continue;
       work += count * selector.reduce((cost, part) => part.type === SelectorType.Descendant ? cost * 64 : cost + 1, 1) + count * rule.declarations.length;
@@ -163,6 +182,7 @@ export function resolveStyles(doc: SourceDocument, diagnostics: Diagnostic[]): {
       ] });
     }
     if (!parts.length || parts.some((selector) => !recognised(selector))) {
+      if (!parts.some((selector) => recognised(selector))) unboundBackground();
       report(diagnostics, doc.id, "CSS_SELECTOR_UNSUPPORTED", "unsupported", "selector", "The selector requires unsupported state, structure or syntax.", "style");
     }
   }
@@ -208,6 +228,8 @@ export function resolveStyles(doc: SourceDocument, diagnostics: Diagnostic[]): {
     for (const [property, entry] of winners) {
       if (/^--tw-(?:text|bg|border)-opacity$/.test(property)) continue;
       const value = projectValue(property, entry.value, custom);
+      // Before the once-per-property `reported` suppression: every element counts (IMP-1B).
+      if (backgrounds && paintsBackgroundImage(property, entry.value) && !checkStyleProperty(property, value)) backgrounds.bound.set(node.id, entry.value);
       if (checkStyleProperty(property, value)) {
         style[property] = value;
       } else if (property === "font-family" && /(?:^|,)\s*(?:sans-serif|serif|monospace|system-ui)\s*$/i.test(value)) {

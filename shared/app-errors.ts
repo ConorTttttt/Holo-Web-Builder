@@ -193,6 +193,8 @@ export const OPERATIONS = [
   "import.inspect",
   "import.convert",
   "import.cancel",
+  // IMP-1B: isolated image optimisation of an oversized raster under review.
+  "import.optimise",
 ] as const;
 export type Operation = (typeof OPERATIONS)[number];
 

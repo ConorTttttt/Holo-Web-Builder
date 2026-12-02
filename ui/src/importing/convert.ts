@@ -3,7 +3,9 @@ import { checkLinkUrl, checkPlainText } from "../project/values.ts";
 import { serializeProject, validateProject } from "../project/validate.ts";
 import type { ValidatedProject } from "../project/validate.ts";
 import { BACKUP_LIMITS } from "../portable/backup.ts";
-import { resolveStyles } from "./css.ts";
+import { resolveStyles, type BackgroundEvidence } from "./css.ts";
+import type { SourceEvidence } from "./image-diagnostics.ts";
+import { IMAGE_DIAGNOSTIC_LIMITS } from "../../../shared/unresolved-images.ts";
 import { ImportLimit, report } from "./model.ts";
 import type { Diagnostic, ImportAsset, Inspection, SourceElement, SourceNode } from "./model.ts";
 
@@ -17,7 +19,9 @@ interface Component {
 export type Conversion =
   | { ok: false; diagnostics: Diagnostic[] }
   | { ok: true; project: ValidatedProject; assets: ImportAsset[]; diagnostics: Diagnostic[];
-      stats: { components: number; styleRules: number; bytes: number }; language: string; sourceDocument: string };
+      stats: { components: number; styleRules: number; bytes: number }; language: string; sourceDocument: string;
+      /** IMP-1B: image evidence bound to source elements; mapped to native components by the child. */
+      imageEvidence: SourceEvidence[] };
 
 const structural = new Set(["div", "section", "header", "nav", "main", "footer", "article", "aside", "figure", "ul", "ol", "dl",
   "li", "blockquote", "table", "thead", "tbody", "tfoot", "tr", "details", "dialog", "form", "fieldset", "picture"]);
@@ -57,7 +61,40 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
   }
   try {
     const body = doc.root.children.find((node): node is SourceElement => node.kind === "element" && node.tag === "body");
-    const { styles, equalGrids, positioned, hidden } = resolveStyles(doc, diagnostics);
+    const backgrounds: BackgroundEvidence = { bound: new Map(), unbound: [] };
+    const { styles, equalGrids, positioned, hidden } = resolveStyles(doc, diagnostics, backgrounds);
+    // IMP-1B: bounded evidence for unresolved-image diagnostics. Over budget = refused conversion.
+    const evidence: SourceEvidence[] = [];
+    const observe = (e: SourceEvidence) => {
+      if (evidence.length >= IMAGE_DIAGNOSTIC_LIMITS.totalRefs) throw new ImportLimit("image diagnostics");
+      evidence.push(e);
+    };
+    const sectionOf = (node: SourceElement) => node.section ?? "Document";
+    const altOf = (node: SourceElement) => node.attrs.alt ?? node.attrs["aria-label"];
+    const ligature = (node: SourceElement): string => {
+      let out = "";
+      const walk = (n: SourceNode) => {
+        if (out.length > 256) return;
+        if (n.kind === "text") out += n.text;
+        else n.children.forEach(walk);
+      };
+      walk(node);
+      return out.replace(/\s+/g, " ").trim().slice(0, 256);
+    };
+    const iconObservation = (node: SourceElement) =>
+      observe({ reason: "missing_font_icon", identity: { kind: "icon", document: doc.id, name: ligature(node) }, sourceNode: null, section: sectionOf(node), primary: false });
+    /** Observations of one source <img>. `owner` = it became an ow-image (else omitted inline). */
+    const imageObservations = (node: SourceElement, owner: boolean) => {
+      const check = node.imageCheck;
+      const base = { section: sectionOf(node), ...(altOf(node) === undefined ? {} : { alt: altOf(node) }) };
+      if (check !== undefined && check.reason !== null) {
+        observe({ ...base, reason: check.reason, identity: check.identity, sourceNode: owner ? node.id : null, primary: owner, dimensions: check.dimensions, ratio: node.authoredRatio ?? null });
+      }
+      if (node.responsive && check?.reason !== "unsupported_responsive_image") {
+        observe({ ...base, reason: "unsupported_responsive_image", identity: { kind: "occurrence", document: doc.id, occurrence: `finding-${node.id.slice("source-".length)}` },
+          sourceNode: owner ? node.id : null, primary: false, dimensions: check?.dimensions ?? null, ratio: node.authoredRatio ?? null });
+      }
+    };
     const anchors = new Map<string, string>();
     const sourceIds = new Map<string, number>();
     function countSourceIds(node: SourceElement) {
@@ -116,8 +153,10 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
         visibility(node);
         if (isIcon(node)) {
           issue("ICON_FALLBACK_REQUIRED", "missing", "icon", "Icon-font ligature text is excluded.", "content", node, "Choose a native icon when available.");
+          iconObservation(node);
         } else if (node.tag === "img") {
           issue("INLINE_IMAGE", "unsupported", "inline image", "A raster cannot be nested inside a native text component. Its description stays as text.", "content", node);
+          imageObservations(node, false);
           if (node.attrs.alt) out.push(...words(node.attrs.alt, node));
         } else if (INLINE_TAGS.has(node.tag)) {
           countNode();
@@ -161,6 +200,7 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
       const { tag } = node;
       if (isIcon(node)) {
         issue("ICON_FALLBACK_REQUIRED", "missing", "icon", "Icon-font ligature text is excluded.", "content", node, "Choose a native icon when available.");
+        iconObservation(node);
         return undefined;
       }
       visibility(node);
@@ -177,7 +217,14 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
         if (!node.children.length) return undefined;
       }
       if (tag === "img") {
+        // A vector-only reference never becomes an editable raster placeholder (IMP-1B).
+        if (node.imageCheck?.reason === "unsupported_svg") {
+          issue("VECTOR_IMAGE_OMITTED", "unsupported", "vector image", "SVG artwork has no native v1 representation. It is listed as a decorative notice, not as a missing picture.", "content", node);
+          imageObservations(node, false);
+          return undefined;
+        }
         const item = component("ow-image", node);
+        imageObservations(node, true);
         item.attributes.role = "img";
         const description = textValue(node.attrs.alt ?? node.attrs["aria-label"] ?? "");
         if (description && checkPlainText(description, 300)) item.attributes["aria-label"] = description;
@@ -244,6 +291,20 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
 
     if (body) visibility(body);
     const components = body ? children(body.children, body, "wrapper") : [];
+    // Decorative evidence that is not tied to a converted <img>: inline SVG and CSS backgrounds.
+    for (const v of doc.vectors) observe({ reason: "unsupported_svg", identity: { kind: "svg", document: doc.id, digest: v.digest }, sourceNode: null, section: v.section, primary: false });
+    const sections = new Map<string, string>();
+    const index = (n: SourceElement) => {
+      sections.set(n.id, sectionOf(n));
+      for (const c of n.children) if (c.kind === "element") index(c);
+    };
+    index(doc.root);
+    for (const [id, value] of backgrounds.bound) {
+      observe({ reason: "unsupported_css_background", identity: { kind: "css", document: doc.id, value }, sourceNode: id, section: sections.get(id) ?? "Document", primary: false });
+    }
+    for (const value of backgrounds.unbound) {
+      observe({ reason: "unsupported_css_background", identity: { kind: "css", document: doc.id, value }, sourceNode: null, section: "Document", primary: false });
+    }
     // Surface and size rules authored on the source body cannot be represented on the v1 wrapper.
     if (body && Object.keys(styles.get(body.id) ?? {}).length) {
       const bodyStyle = styles.get(body.id)!;
@@ -294,7 +355,7 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
     }
     return { ok: true, project: validation.project, stats: { ...validation.stats,
       bytes: new TextEncoder().encode(serializeProject(validation.project)).length }, sourceDocument: doc.id,
-      language: doc.language, assets: inspection.assets.filter((item) => digests.has(item.sha256)), diagnostics };
+      language: doc.language, assets: inspection.assets.filter((item) => digests.has(item.sha256)), diagnostics, imageEvidence: evidence };
   } catch (error) {
     if (!(error instanceof ImportLimit)) throw error;
     return { ok: false, diagnostics: [{ code: "CONVERSION_LIMIT", disposition: "rejected", severity: "error", document: documentId,

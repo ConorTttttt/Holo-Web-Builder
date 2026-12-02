@@ -56,6 +56,8 @@ export function report(
   });
 }
 
+import type { ImageCheck } from "./image-diagnostics.ts";
+
 export type Data = string | number | boolean | null | Data[] | { [key: string]: Data };
 export interface SourceText { kind: "text"; text: string }
 export interface SourceElement {
@@ -67,6 +69,14 @@ export interface SourceElement {
   classes: string[];
   imageSourceDigest?: string;
   children: SourceNode[];
+  /** IMP-1B: generated section label of the nearest landmark ("Header 2", "Body", "Document"). */
+  section?: string;
+  /** IMP-1B: classification of an <img>'s primary raster reference (inert; never exported). */
+  imageCheck?: ImageCheck;
+  /** IMP-1B: the <img> also had responsive candidates (srcset / <picture> sources). */
+  responsive?: boolean;
+  /** IMP-1B: aspect ratio authored on the source <img> (width/height attributes or aspect-ratio). */
+  authoredRatio?: number | null;
   interaction?: "disclosure" | "dialog" | "form" | "control" | "tabs" | "link";
 }
 export type SourceNode = SourceText | SourceElement;
@@ -112,6 +122,8 @@ export interface SourceDocument {
     icons: string[];
     linkKinds: Record<string, number>;
   };
+  /** IMP-1B: outermost blocked inline <svg> occurrences (section label, content digest). */
+  vectors: { section: string; digest: string }[];
   structureDigest: string;
   contentDigest: string;
   styleDigest: string;
@@ -153,6 +165,8 @@ export interface Inspection {
   stylesheets: { id: string; rules: SourceRule[] }[];
   comparisons: ScreenComparison[];
   diagnostics: Diagnostic[];
+  /** IMP-1B: bytes of rasters over the native cap (≤ 2 MiB each), by SHA-256. Child-internal only. */
+  oversized?: Map<string, Uint8Array>;
 }
 export interface ScreenComparison {
   left: string;
