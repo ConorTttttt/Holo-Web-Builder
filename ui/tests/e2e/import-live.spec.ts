@@ -305,7 +305,7 @@ async function decodedWidths(page: Page): Promise<number[]> {
       Promise.all(
         els.map(async (n) => {
           // IMP-1B: a stored picture is a real canvas <img> with a same-origin blob: URL.
-          const src = n instanceof HTMLImageElement ? n.getAttribute("src") ?? "" : "";
+          const src = n.tagName === "IMG" ? n.getAttribute("src") ?? "" : ""; // cross-frame: no instanceof
           if (!/^blob:http:\/\/127\.0\.0\.1:\d+\//.test(src)) return 0;
           const img = new Image();
           img.src = src;

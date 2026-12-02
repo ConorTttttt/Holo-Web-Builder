@@ -101,7 +101,7 @@ async function addImage(page: Page, file: string): Promise<string> {
 async function imageRendered(page: Page, index: number): Promise<{ src: string; width: number }> {
   const el = canvas(page).locator('[data-ow="image"][data-asset]').nth(index);
   return el.evaluate(async (node) => {
-    const src = node instanceof HTMLImageElement ? node.getAttribute("src") ?? "" : "";
+    const src = node.tagName === "IMG" ? node.getAttribute("src") ?? "" : ""; // cross-frame: no instanceof
     if (!/^blob:http:\/\/127\.0\.0\.1:\d+\//.test(src)) return { src, width: 0 };
     await (node as HTMLImageElement).decode();
     return { src, width: (node as HTMLImageElement).naturalWidth };
