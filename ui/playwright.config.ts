@@ -50,6 +50,9 @@ export default defineConfig({
     // workflows (two agents, synthetic test network). Opt-in: OPENWEB_IMPORT_LIVE=1. Private
     // real-fixture candidates are added with OPENWEB_IMPORT_PRIVATE=<dir> (never committed).
     ...(process.env["OPENWEB_IMPORT_LIVE"] === "1" ? [{ name: "import-live", testMatch: /import-live\.spec\.ts/, workers: 1, timeout: 900_000 } as never] : []),
+    // IMP-1A Gate B: "Import website" from original files through the isolated import process
+    // (needs npm run build:import-child; launcher A runs with --site-import). Opt-in as above.
+    ...(process.env["OPENWEB_IMPORT_LIVE"] === "1" ? [{ name: "import-website", testMatch: /import-website\.spec\.ts/, workers: 1, timeout: 900_000 } as never] : []),
   ],
   webServer: {
     command: `npx vite preview --port ${PREVIEW_PORT} --strictPort`,

@@ -320,6 +320,72 @@ async function expectImages(page: Page, c: Candidate): Promise<void> {
   await expect.poll(async () => (await decodedWidths(page)).every((w) => w > 0), { timeout: 20_000 }).toBe(true);
 }
 
+const PARA = "Paragraph edited after import";
+const LINK = "https://example.org/imported-destination";
+const LANDSCAPE = path.join(ROOT, "ui/tests/fixtures/images/landscape.png");
+const LANDSCAPE_SHA = sha(readFileSync(LANDSCAPE));
+/**
+ * The first element matching `selector` that is really hit by a click at a point inside it (not
+ * covered by a sibling container), optionally with text. Imported pages can contain empty or
+ * overlapped components, so "the first one" is not always clickable as a person would click it.
+ */
+async function clickable(page: Page, selector: string, needText: boolean): Promise<{ el: ReturnType<ReturnType<typeof canvas>["locator"]>; position: { x: number; y: number } } | null> {
+  const found = await canvas(page).locator(selector).evaluateAll((els, needText) => {
+    for (const [i, e] of els.entries()) {
+      if (needText && !(e.textContent ?? "").trim()) continue;
+      e.scrollIntoView({ block: "center" });
+      const r = e.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+      for (const [fx, fy] of [[0.5, 0.5], [0.1, 0.5], [0.5, 0.2], [0.9, 0.8]] as const) {
+        const x = r.left + r.width * fx, y = r.top + r.height * fy;
+        const hit = e.ownerDocument.elementFromPoint(x, y);
+        if (hit !== null && (hit === e || e.contains(hit))) return { i, x: x - r.left, y: y - r.top };
+      }
+    }
+    return null;
+  }, needText);
+  return found === null ? null : { el: canvas(page).locator(selector).nth(found.i), position: { x: found.x, y: found.y } };
+}
+
+/** Edit individual native components of an imported page through the real properties panel. */
+async function editComponents(page: Page, c: Candidate): Promise<{ paragraph: boolean; fontSize: boolean; link: boolean; filledPlaceholder: boolean; placeholdersAfter: number }> {
+  const target = await clickable(page, '[data-ow="paragraph"]', true);
+  if (target === null) throw new Error(`${c.id}: no clickable paragraph`);
+  const para = target.el;
+  await para.click({ position: target.position });
+  await expect(page.getByTestId("selected-label")).toHaveText("Paragraph");
+  await page.getByTestId("text-input").fill(PARA);
+  await page.getByTestId("text-input").press("Tab");
+  await expect(para).toHaveText(PARA);
+  await page.getByTestId("style-font-size").fill("21px");
+  await page.getByTestId("style-font-size").press("Enter");
+  await expect(para).toHaveCSS("font-size", "21px");
+  let link = false;
+  const b = await clickable(page, '[data-ow="button"]', true);
+  if (b !== null) {
+    const button = b.el;
+    await button.click({ position: b.position });
+    await expect(page.getByTestId("selected-label")).toHaveText("Button");
+    await page.getByTestId("href-input").fill(LINK);
+    await page.getByTestId("href-apply").click();
+    await expect(button).toHaveAttribute("href", LINK);
+    link = true;
+  }
+  let filledPlaceholder = false;
+  const ph = c.placeholders > 0 ? await clickable(page, '[data-ow="image"]:not([data-asset])', false) : null;
+  if (ph !== null) {
+    await ph.el.click({ position: ph.position });
+    await expect(page.getByTestId("selected-label")).toHaveText("Image");
+    await page.getByTestId("image-file").setInputFiles(LANDSCAPE);
+    await expect(page.getByTestId("status-message")).toHaveText(/^Image added \(/, { timeout: 60_000 });
+    await page.getByLabel("Image description").fill("Replacement photograph chosen after import");
+    await page.getByLabel("Image description").press("Tab");
+    await expect(canvas(page).locator('[data-ow="image"]:not([data-asset])')).toHaveCount(c.placeholders - 1);
+    filledPlaceholder = true;
+  }
+  return { paragraph: true, fontSize: true, link, filledPlaceholder, placeholdersAfter: c.placeholders - (filledPlaceholder ? 1 : 0) };
+}
+
 /** A Node-side authenticated session on a launcher (another "window"), for API-level checks. */
 async function nodeSession(L: LauncherProcess): Promise<(p: string, body: unknown) => Promise<{ status: number; body: { ok: boolean; value?: unknown; error?: { code: string } } }>> {
   const secret = new URL(await L.newLaunchUrl()).hash.slice("#launch=".length);
@@ -461,6 +527,7 @@ test("a second isolated installation imports the exported backup and owns its co
   await goWebsites(pageB);
   await expect(pageB.getByTestId("site-card")).toHaveCount(0); // A's private websites are not on B
   const out: Record<string, unknown> = {};
+  const edits: Record<string, { paragraph: boolean; fontSize: boolean; link: boolean; filledPlaceholder: boolean; placeholdersAfter: number }> = {};
   for (const c of candidates) {
     const file = imported.get(c.id)!.exportedBackup!;
     await importAs(pageB, file, c.name);
@@ -468,8 +535,15 @@ test("a second isolated installation imports the exported backup and owns its co
     const s = await savedState(pageB);
     expect(canonical(s.data)).toBe(canonical(c.projectData));
     await setHeading(pageB, `${c.name} · edited by B`);
+    edits[c.id] = await editComponents(pageB, c);
     await save(pageB);
+    // The edits are in the saved project read back from Holochain.
+    const after = await savedState(pageB);
+    const json = canonical(after.data);
+    for (const v of [`${c.name} · edited by B`, PARA, "21px", ...(edits[c.id]!.link ? [LINK] : [])]) expect(json, `${c.id}: saved edit ${v}`).toContain(v);
+    if (edits[c.id]!.filledPlaceholder) expect(after.digests).toContain(LANDSCAPE_SHA);
   }
+  record("editing", edits);
   const apiA = await nodeSession(A);
   const apiB = await nodeSession(B);
   const listA = (await apiA("/api/sites/list", {})).body.value as Site[];
@@ -496,8 +570,9 @@ test("a second isolated installation imports the exported backup and owns its co
 
 // ---- 2. signed release of an imported website ---------------------------------------------
 
-test("a synthetic signed release of an imported website is retrieved and verified by an independent peer", async () => {
-  const c = candidates[0]!;
+test("a synthetic signed release of every imported website is retrieved and verified by an independent peer", async () => {
+  const releases: Record<string, unknown> = {};
+  for (const c of candidates) {
   await openSite(pageA, c.name);
   await pageA.getByTestId("publish").click();
   const d = pageA.getByRole("dialog", { name: "Publish a release" });
@@ -548,7 +623,9 @@ test("a synthetic signed release of an imported website is retrieved and verifie
   for (const privateText of [c.name, "edited by B", "site_id"]) expect(ev).not.toContain(privateText);
   await pageB.keyboard.press("Escape");
   imported.set(c.id, { ...imported.get(c.id), release: r });
-  record("release", { candidate: c.id, digest: r.digest, conclusion, releaseShort: r.release.slice(0, 12) });
+  releases[c.id] = { digest: r.digest, conclusion, releaseShort: r.release.slice(0, 12), placeholdersOmittedFromRelease: c.placeholders };
+  }
+  record("release", releases);
 });
 
 // ---- 3. interruption recovery and idempotency ---------------------------------------------
@@ -568,17 +645,27 @@ test("setup: an existing website with unsaved edits stays open in another window
   await connectPage(pageA, A); // takes the single session; the bystander keeps its unsaved edits
 });
 
-async function failingImport(name: string, routePath: string, handler: (route: Route, n: number) => Promise<void>): Promise<{ dialog: ReturnType<Page["getByRole"]>; calls: () => number }> {
+/**
+ * Start an import whose request on `routePath` is disturbed by `handler`, and check the dialog's
+ * HONEST outcome: "not-added" only when certain (images stage, or refused before any write);
+ * "unknown" when the reply may have been lost after a commit (then it must not claim either way).
+ */
+async function failingImport(name: string, routePath: string, handler: (route: Route, n: number) => Promise<void>, outcome: "not-added" | "unknown", file = candidates[0]!.file): Promise<{ dialog: ReturnType<Page["getByRole"]>; calls: () => number }> {
   let n = 0;
   await pageA.route(`**${routePath}`, async (route) => {
     n++;
     await handler(route, n);
   });
-  const dialog = await reviewImport(pageA, candidates[0]!.file);
+  const dialog = await reviewImport(pageA, file);
   await dialog.getByTestId("import-name").fill(name);
   await dialog.getByTestId("import-confirm").click();
   await expect(dialog.getByTestId("import-failed")).toBeVisible({ timeout: 120_000 });
-  await expect(dialog.getByTestId("import-failed")).toContainText("No website was added.");
+  await expect(dialog.getByTestId("import-failed")).toHaveAttribute("data-outcome", outcome);
+  if (outcome === "not-added") await expect(dialog.getByTestId("import-failed")).toContainText("No website was added.");
+  else {
+    await expect(dialog.getByTestId("import-failed")).toContainText("We could not confirm whether the website was added.");
+    await expect(dialog.getByTestId("import-failed")).not.toContainText("No website was added.");
+  }
   return { dialog, calls: () => n };
 }
 async function retrySucceeds(dialog: ReturnType<Page["getByRole"]>, routePath: string): Promise<void> {
@@ -590,39 +677,43 @@ async function retrySucceeds(dialog: ReturnType<Page["getByRole"]>, routePath: s
 
 test("failure while storing an image: nothing is added; Try again adds exactly one website", async () => {
   const name = "Fault: asset storage";
-  const f = await failingImport(name, "/api/assets/put", (route) => route.abort("connectionreset"));
+  const f = await failingImport(name, "/api/assets/put", (route) => route.abort("connectionreset"), "not-added");
   await retrySucceeds(f.dialog, "/api/assets/put");
   expect(await count(A, name)).toBe(1);
   await connectPage(pageA, A);
   record("fault-asset", { failedCalls: f.calls(), websitesAfterRetry: 1 });
 });
 
-test("failure before website creation reaches Holochain: nothing is added; retry adds one", async () => {
+test("creation request lost before reaching Holochain: outcome reported as unknown (honestly); retry adds one", async () => {
   const name = "Fault: creation not sent";
-  const f = await failingImport(name, "/api/sites/create", (route) => route.abort("connectionreset"));
+  // The browser cannot tell a request lost on the way from a reply lost on the way back.
+  const f = await failingImport(name, "/api/sites/create", (route) => route.abort("connectionreset"), "unknown");
   await retrySucceeds(f.dialog, "/api/sites/create");
   expect(await count(A, name)).toBe(1);
   await connectPage(pageA, A);
   record("fault-create", { createCallsBeforeRetry: f.calls(), websitesAfterRetry: 1 });
 });
 
-test("response lost AFTER the website was committed: the UI says not finished; retry yields ONE website (idempotent site id)", async () => {
+test("response lost AFTER the website was committed: the UI says it could not confirm; 'Check my websites' finds and opens the ONE website", async () => {
   const name = "Fault: response lost";
   const committed: unknown[] = [];
   const f = await failingImport(name, "/api/sites/create", async (route) => {
     const res = await route.fetch(); // reaches the launcher and the conductor: committed
     committed.push(await res.json());
     await route.abort("connectionreset"); // the reply never arrives
-  });
+  }, "unknown");
   expect(committed).toHaveLength(1);
   expect((committed[0] as { ok: boolean }).ok).toBe(true);
-  // Honest gap: the UI says "No website was added" although the commit happened.
-  await retrySucceeds(f.dialog, "/api/sites/create");
+  await pageA.unroute("**/api/sites/create");
+  // Reconcile against this attempt's site id: found, so it opens; nothing is created again.
+  await f.dialog.getByTestId("import-check").click();
+  await expect(pageA.getByTestId("storage-badge")).toHaveText("Saved in your local Holochain", { timeout: 60_000 });
+  await expect(pageA.getByTestId("changes-status")).toHaveText("All changes saved");
   const s = (await sites(A)).filter((x) => x.name === name);
   expect(s).toHaveLength(1);
   expect(s[0]!.revisionCount).toBe(1);
   await connectPage(pageA, A);
-  record("fault-response-lost", { committedBeforeRetry: true, websitesAfterRetry: 1, uiSaidNoWebsiteAdded: true });
+  record("fault-response-lost", { committed: true, uiOutcome: "unknown", resolvedBy: "check-my-websites", websites: 1 });
 });
 
 test("repeated confirmation (double activation) creates exactly one website", async () => {
@@ -684,7 +775,7 @@ test("conductor killed while storing images: honest failure; after restart a fre
       await A.waitFor(/conductor process exited unexpectedly/, 30_000).catch(() => undefined);
     }
     await route.fallback();
-  });
+  }, "not-added");
   await pageA.unroute("**/api/assets/put");
   void f;
   await A.stop();
@@ -700,7 +791,7 @@ test("conductor killed while storing images: honest failure; after restart a fre
   record("fault-conductor", { websites: 1, existingUnchanged: before.length });
 });
 
-test("launcher killed after the website was committed: after restart there is ONE website; re-importing is a new, deliberate copy", async () => {
+test("launcher killed after the website was committed: the same dialog reconnects in place, finds the ONE website and opens it", async () => {
   const name = "Fault: launcher crash";
   let committed = false;
   await pageA.route("**/api/sites/create", async (route) => {
@@ -715,18 +806,25 @@ test("launcher killed after the website was committed: after restart there is ON
   await expect(dialog.getByTestId("import-failed")).toBeVisible({ timeout: 120_000 });
   await pageA.unroute("**/api/sites/create");
   expect(committed).toBe(true);
+  await expect(dialog.getByTestId("import-failed")).toHaveAttribute("data-outcome", "unknown");
   for (const p of A.pids()) if (isAlive(p.pid)) process.kill(p.pid, "SIGTERM");
   A = await LauncherProcess.start(stateA, portA, netArgs);
-  // Same window, same dialog attempt: retry is refused for the expired session, not duplicated.
+  // Same window, same attempt: retrying is refused for the ended session and the dialog offers to
+  // reconnect in place (the outcome stays "could not confirm", never "not added").
   await dialog.getByTestId("import-confirm").click();
-  await expect(dialog.getByTestId("import-failed")).toBeVisible({ timeout: 60_000 });
-  const retryMessage = ((await dialog.getByTestId("import-failed").textContent()) ?? "").slice(0, 200);
+  await expect(dialog.getByTestId("import-failed")).toHaveAttribute("data-outcome", "disconnected", { timeout: 60_000 });
+  await expect(dialog.getByTestId("import-failed")).toContainText("We could not confirm whether the website was added.");
+  await dialog.getByTestId("import-reconnect").click();
+  await pageA.getByTestId("reconnect-link").fill(await A.newLaunchUrl());
+  await pageA.getByTestId("reconnect-confirm").click();
+  // After reconnecting, the attempt's site id is checked first: found, so the website opens.
+  await expect(pageA.getByTestId("storage-badge")).toHaveText("Saved in your local Holochain", { timeout: 60_000 });
   expect(await count(A, name)).toBe(1);
   await connectPage(pageA, A);
   await goWebsites(pageA);
   await expect(card(pageA, name)).toHaveCount(1);
   await expect(card(pageA, name)).toContainText("1 saved version");
-  record("fault-launcher", { committedBeforeCrash: committed, websitesAfterRestart: 1, sameDialogRetryAfterRestart: retryMessage });
+  record("fault-launcher", { committedBeforeCrash: committed, websitesAfterRestart: 1, resolvedBy: "reconnect-in-place-then-check", newAttemptNeeded: false });
 });
 
 test("existing websites and the other window's unsaved edits survive every fault; the bystander still saves", async () => {
@@ -751,4 +849,32 @@ test("existing websites and the other window's unsaved edits survive every fault
   expect(new Set(names).size, "no duplicate websites").toBe(names.length);
   record("final-sites", all.map((x) => ({ name: x.name, revisions: x.revisionCount })));
   await bystander.close();
+});
+
+test("real candidates: a lost creation response and a double confirmation stay idempotent", async () => {
+  const real = candidates.filter((c) => c.id.startsWith("private-"));
+  test.skip(real.length === 0, "private real-fixture candidates not supplied (OPENWEB_IMPORT_PRIVATE)");
+  await connectPage(pageA, A); // the bystander's reconnect (previous test) took the single session
+  const out: Record<string, unknown> = {};
+  for (const c of real) {
+    const lost = `${c.name} · fault: response lost`;
+    const f = await failingImport(lost, "/api/sites/create", async (route) => {
+      await route.fetch(); // committed by the conductor
+      await route.abort("connectionreset"); // the reply is lost
+    }, "unknown", c.file);
+    await retrySucceeds(f.dialog, "/api/sites/create");
+    await expectImages(pageA, c);
+    await expect(pageA.getByTestId("changes-status")).toHaveText("All changes saved");
+    const twice = `${c.name} · fault: double confirm`;
+    const dialog = await reviewImport(pageA, c.file);
+    await dialog.getByTestId("import-name").fill(twice);
+    await dialog.getByTestId("import-confirm").dblclick();
+    await expect(pageA.getByTestId("storage-badge")).toHaveText("Saved in your local Holochain", { timeout: 120_000 });
+    const list = await sites(A);
+    expect(list.filter((x) => x.name === lost)).toHaveLength(1);
+    expect(list.filter((x) => x.name === twice)).toHaveLength(1);
+    await connectPage(pageA, A);
+    out[c.id] = { responseLostWebsites: 1, doubleConfirmWebsites: 1 };
+  }
+  record("real-faults", out);
 });
