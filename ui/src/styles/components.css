@@ -322,3 +322,10 @@
 .ow-hosting__cmd { margin: var(--ow-space-2) 0; padding: var(--ow-space-2) var(--ow-space-3); background: var(--ow-color-surface-sunken); border-radius: var(--ow-radius-sm); white-space: pre-wrap; font-size: var(--ow-text-sm); }
 .ow-verify__list { list-style: none; padding: 0; margin: var(--ow-space-3) 0; display: grid; gap: var(--ow-space-2); }
 .ow-publish__summary .ow-mono, .ow-verify__list .ow-mono { overflow-wrap: anywhere; }
+/* IMP-1A: Import website dialog. Tokens only. */
+.ow-import__group { border: var(--ow-border); border-radius: var(--ow-radius-md); padding: var(--ow-space-3) var(--ow-space-4); margin: var(--ow-space-4) 0; }
+.ow-import__group > legend { padding: 0 var(--ow-space-1); font-weight: var(--ow-weight-semibold); }
+.ow-import__choice { display: flex; gap: var(--ow-space-2); align-items: flex-start; margin: var(--ow-space-2) 0; }
+.ow-import__choice input { margin-top: 3px; flex: 0 0 auto; }
+.ow-import-preview { overflow-x: auto; margin: var(--ow-space-3) 0; padding: var(--ow-space-3); background: var(--ow-color-surface-sunken); border-radius: var(--ow-radius-md); }
+.ow-import-preview__frame { display: block; height: 520px; max-width: none; border: var(--ow-border); border-radius: var(--ow-radius-sm); background: var(--ow-color-surface); }

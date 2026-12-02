@@ -10,13 +10,20 @@
  *    version in one atomic commit. The site id and operation id are chosen once
  *    per attempt, so "Try again" after an interruption cannot create a second
  *    website, and a half-finished import never appears as a website.
+ * 4. If the attempt does not finish, the status is honest (ImportOutcome): "not added" only when
+ *    that is certain; "could not confirm" when the reply was lost (with a check of the person's
+ *    websites for this attempt's site id); "not connected" with reconnect-in-place, keeping the
+ *    file and the attempt.
  */
 import { useState, type ReactNode } from "react";
 import { newOperationId } from "../domain/content";
 import { holochainAssetRepository, holochainProjectRepository } from "../domain/holochain";
 import type { OperationId, ProjectId, ProjectSummary } from "../domain/types";
 import { BACKUP_EXTENSION, BACKUP_ISSUE_TEXT, BACKUP_LIMITS, readBackup, type ReadBackup } from "../portable/backup";
-import { imagesDecode, persistImport, type ImportProgress } from "../portable/workflows";
+import { imagesDecode, persistImport, reconcileImport, type ImportProgress } from "../portable/workflows";
+import type { Connection } from "../launcher/useConnection";
+import { attemptStatus, ImportOutcome, type AttemptStatus } from "./ImportOutcome";
+import { ReconnectDialog } from "./ReconnectDialog";
 import { checkPlainText } from "../project/values";
 import { Button, Dialog, Field, Notice } from "../ui/primitives";
 
@@ -25,14 +32,15 @@ type Phase =
   | { p: "checking" }
   | { p: "review"; backup: ReadBackup; attempt: { siteId: string; opId: OperationId } }
   | { p: "importing"; progress: ImportProgress; backup: ReadBackup; attempt: { siteId: string; opId: OperationId } }
-  | { p: "failed"; message: string; backup: ReadBackup; attempt: { siteId: string; opId: OperationId } }
+  | { p: "failed"; status: AttemptStatus; everUnknown: boolean; backup: ReadBackup; attempt: { siteId: string; opId: OperationId } }
   | { p: "rejected"; message: string };
 
 const size = (n: number): string => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 const validName = (n: string): boolean => n.trim() !== "" && [...n.trim()].length <= 120 && checkPlainText(n, 480);
 
-export function ImportDialog({ open, onClose, existing, onImported }: { open: boolean; onClose: () => void; existing: readonly ProjectSummary[]; onImported: (id: ProjectId) => void }): ReactNode {
+export function ImportDialog({ open, onClose, existing, onImported, connection }: { open: boolean; onClose: () => void; existing: readonly ProjectSummary[]; onImported: (id: ProjectId) => void; connection: Connection }): ReactNode {
   const [phase, setPhase] = useState<Phase>({ p: "pick" });
+  const [reconnecting, setReconnecting] = useState(false);
   const [name, setName] = useState("");
   const close = (): void => {
     if (phase.p === "importing") return;
@@ -74,13 +82,27 @@ export function ImportDialog({ open, onClose, existing, onImported }: { open: bo
   const persist = async (backup: ReadBackup, attempt: { siteId: string; opId: OperationId }): Promise<void> => {
     if (!validName(name)) return;
     setPhase({ p: "importing", progress: { step: "images", done: 0, total: backup.content.assets.length }, backup, attempt });
+    const everUnknown = phase.p === "failed" && phase.everUnknown;
     const r = await persistImport(holochainProjectRepository, holochainAssetRepository, { content: backup.content, name: name.trim(), siteId: attempt.siteId, opId: attempt.opId }, (progress) => setPhase({ p: "importing", progress, backup, attempt }));
     if (!r.ok) {
-      setPhase({ p: "failed", message: r.message, backup, attempt });
+      const status = attemptStatus(r, everUnknown);
+      setPhase({ p: "failed", status, everUnknown: everUnknown || r.outcome === "unknown" || (status.kind === "disconnected" && status.everUnknown), backup, attempt });
       return;
     }
     setPhase({ p: "pick" });
     onImported(r.summary.id);
+  };
+
+
+  /** Settle an unknown outcome by looking for this attempt's site id (read-only). */
+  const check = async (backup: ReadBackup, attempt: { siteId: string; opId: OperationId }, everUnknown: boolean): Promise<void> => {
+    setPhase({ p: "failed", status: { kind: "checking" }, everUnknown, backup, attempt });
+    const r = await reconcileImport(holochainProjectRepository, attempt.siteId);
+    if (r.state === "found") {
+      setPhase({ p: "pick" });
+      onImported(r.summary.id);
+    } else if (r.state === "absent") setPhase({ p: "failed", status: { kind: "absent-after-check" }, everUnknown: false, backup, attempt });
+    else setPhase({ p: "failed", status: attemptStatus({ message: r.error.message, error: r.error, outcome: "unknown" }, true), everUnknown: true, backup, attempt });
   };
 
   const body = (): ReactNode => {
@@ -129,13 +151,7 @@ export function ImportDialog({ open, onClose, existing, onImported }: { open: bo
                 {phase.progress.step === "images" ? `Storing image ${Math.min(phase.progress.done + 1, phase.progress.total)} of ${phase.progress.total}…` : "Saving the new website…"}
               </div>
             ) : null}
-            {phase.p === "failed" ? (
-              <div data-testid="import-failed">
-                <Notice tone="danger" title="The import did not finish.">
-                  {phase.message} No website was added. Try again: images that were already stored are reused, and the website is added only once.
-                </Notice>
-              </div>
-            ) : null}
+            {phase.p === "failed" ? <ImportOutcome status={phase.status} onCheck={() => void check(phase.backup, phase.attempt, phase.everUnknown)} onReconnect={() => setReconnecting(true)} /> : null}
           </div>
         );
       }
@@ -176,8 +192,19 @@ export function ImportDialog({ open, onClose, existing, onImported }: { open: bo
   };
 
   return (
-    <Dialog open={open} title="Import project" onClose={close} footer={footer()}>
-      {body()}
-    </Dialog>
+    <>
+      <Dialog open={open} title="Import project" onClose={close} footer={footer()}>
+        {body()}
+      </Dialog>
+      <ReconnectDialog
+        open={reconnecting}
+        connection={connection}
+        onClose={() => setReconnecting(false)}
+        // Reconnected: an attempt whose outcome is unknown is checked before anything else.
+        onReconnected={() => {
+          if (phase.p === "failed" && phase.everUnknown) void check(phase.backup, phase.attempt, true);
+        }}
+      />
+    </>
   );
 }

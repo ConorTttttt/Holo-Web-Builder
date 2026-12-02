@@ -15,6 +15,7 @@ import type { PreparedPublicationDto, PublicationStateDto, PublishResultDto } fr
 import { newOperationId } from "../domain/content";
 import type { AssetRepository, ProjectId, ProjectRepository, RevisionId, RevisionMeta } from "../domain/types";
 import { loadSaved, staticSite, startDownload, websiteDownload } from "../portable/workflows";
+import { measureOverflow } from "../export/overflow";
 import { Button, Dialog, Field, Notice, StatusPill } from "../ui/primitives";
 import { confirmPublication, preparePublication, publicationState, publishingStatus, short } from "./api";
 
@@ -65,6 +66,8 @@ export function PublishDialog({
   const [state, setState] = useState<PublicationStateDto | null>(null);
   const [understood, setUnderstood] = useState(false);
   const [historyNote, setHistoryNote] = useState<string | null>(null);
+  /** Preflight of exactly the files that would be released (same revision, language and fingerprint). */
+  const [preflight, setPreflight] = useState<{ placeholders: number; overflowAt: number[] } | null>(null);
 
   const refresh = useCallback(async (): Promise<void> => {
     if (projectId === null) return;
@@ -104,6 +107,10 @@ export function PublishDialog({
     setUnderstood(false);
     const r = await preparePublication(projectId, selected, lang);
     if (!r.ok) return setPhase({ p: "error", error: r.error, prepared: null, opId: null });
+    setPreflight(null);
+    const s = await loadSaved(repo, assets, projectId, selected);
+    const w = s.ok ? await staticSite({ name: s.snapshot.name, lang, project: s.snapshot.project, assets: s.snapshot.assets }) : null;
+    if (w !== null && w.ok && w.site.manifestDigest === r.value.manifestDigest) setPreflight({ placeholders: w.site.omittedPlaceholders, overflowAt: await measureOverflow(w.site) });
     // A fresh op id per review: the same id is reused only to retry THIS confirmation.
     setPhase({ p: "review", prepared: r.value, opId: newOperationId() });
   };
@@ -222,7 +229,7 @@ export function PublishDialog({
             onExportRelease={(rev, digest) => void exportRelease(rev, digest)}
           />
         ) : phase.p === "review" || phase.p === "recording" ? (
-          <ReviewStep prepared={phase.prepared} understood={understood} setUnderstood={setUnderstood} recording={phase.p === "recording"} />
+          <ReviewStep prepared={phase.prepared} understood={understood} setUnderstood={setUnderstood} recording={phase.p === "recording"} preflight={preflight} />
         ) : phase.p === "done" ? (
           <DoneStep result={phase.result} prepared={phase.prepared} receipts={state?.releases.find((r) => r.release === phase.result.release)?.peerReceipts ?? null} />
         ) : (
@@ -323,10 +330,19 @@ export function PeerStatus({ receipts }: { receipts: number | null }): ReactNode
   return <StatusPill tone="success">{`Received by ${receipts} other peer${receipts === 1 ? "" : "s"}`}</StatusPill>;
 }
 
-function ReviewStep({ prepared, understood, setUnderstood, recording }: { prepared: PreparedPublicationDto; understood: boolean; setUnderstood: (b: boolean) => void; recording: boolean }): ReactNode {
+function ReviewStep({ prepared, understood, setUnderstood, recording, preflight }: { prepared: PreparedPublicationDto; understood: boolean; setUnderstood: (b: boolean) => void; recording: boolean; preflight: { placeholders: number; overflowAt: number[] } | null }): ReactNode {
   return (
     <div data-testid="publish-review-step">
       <h3 className="ow-publish__h3">Review this release</h3>
+      {preflight !== null && (preflight.placeholders > 0 || preflight.overflowAt.length > 0) ? (
+        <div data-testid="publish-preflight">
+          <Notice tone="warning" title="Before you publish, check these.">
+            {preflight.placeholders > 0 ? `${preflight.placeholders} image ${preflight.placeholders === 1 ? "placeholder has" : "placeholders have"} no picture and ${preflight.placeholders === 1 ? "is" : "are"} left out of the released files. ` : ""}
+            {preflight.overflowAt.length > 0 ? `The website is wider than the screen at ${preflight.overflowAt.map((x) => `${x} px`).join(" and ")} (phones and tablets), so visitors would scroll sideways. ` : ""}
+            You can still record the release, or close this and fix it in the editor first.
+          </Notice>
+        </div>
+      ) : null}
       <dl className="ow-publish__summary">
         <dt>Saved version</dt>
         <dd data-testid="review-revision">Saved {when(prepared.revisionSavedAt)}</dd>

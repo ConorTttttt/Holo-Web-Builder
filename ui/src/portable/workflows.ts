@@ -98,6 +98,29 @@ export async function imagesDecode(assets: readonly BackupAsset[]): Promise<bool
 export type ImportProgress = { step: "images"; done: number; total: number } | { step: "website" };
 
 /**
+ * Whether a failed import attempt may nevertheless have created the website. Only errors the
+ * launcher returns BEFORE any Holochain write are confirmed rejections; a lost response, an
+ * unreachable launcher or a timeout leave the outcome unknown (the website may exist).
+ */
+export type ImportFailureOutcome = "not-created" | "unknown";
+const CONFIRMED_REJECTIONS: ReadonlySet<string> = new Set(["SESSION_REQUIRED", "SESSION_EXPIRED", "INVALID_INPUT", "OVERSIZED", "VALIDATION_FAILED", "UNSUPPORTED_MEDIA", "CONDUCTOR_STARTING", "ORIGIN_REJECTED", "AUTH_REJECTED"]);
+export function createOutcome(e: AppError | undefined): ImportFailureOutcome {
+  return e !== undefined && CONFIRMED_REJECTIONS.has(e.code) ? "not-created" : "unknown";
+}
+export type ImportFailure = Failure & { stage: "images" | "website"; outcome: ImportFailureOutcome };
+
+/**
+ * After an unknown outcome: does a website with this attempt's site id exist? Reads only.
+ * `found` = it was created (open it, never create it again); `absent` = it was not; `unknown` = cannot tell yet.
+ */
+export async function reconcileImport(repo: ProjectRepository, siteId: string): Promise<{ state: "found"; summary: ProjectSummary } | { state: "absent" } | { state: "unknown"; error: AppError }> {
+  const r = await repo.list();
+  if (!r.ok) return { state: "unknown", error: r.error };
+  const s = r.value.find((x) => x.siteId === siteId);
+  return s === undefined ? { state: "absent" } : { state: "found", summary: s };
+}
+
+/**
  * Persist a validated backup as a NEW private website of the current owner.
  * Stage 1 stores the images (idempotent, deduplicated); stage 2 creates the
  * website and its first revision in ONE atomic commit, with a `siteId` chosen
@@ -109,18 +132,19 @@ export async function persistImport(
   assets: AssetRepository,
   input: { content: BackupContent; name: string; siteId: string; opId: OperationId },
   onProgress: (p: ImportProgress) => void,
-): Promise<{ ok: true; summary: ProjectSummary } | Failure> {
+): Promise<{ ok: true; summary: ProjectSummary } | ImportFailure> {
   const refs: AssetRef[] = [];
   const total = input.content.assets.length;
   for (const [i, a] of input.content.assets.entries()) {
     onProgress({ step: "images", done: i, total });
     const r = await assets.put({ data: a.data, mime: a.mime, sha256: a.sha256 as AssetRef["sha256"] });
-    if (!r.ok) return fromApp(r.error);
+    // Images are stored before the website exists: a failure here never created a website.
+    if (!r.ok) return { ...fromApp(r.error), stage: "images", outcome: "not-created" };
     refs.push({ sha256: r.value.sha256, locator: r.value.locator });
   }
   onProgress({ step: "website" });
   const c = await repo.create({ siteId: input.siteId, name: input.name, first: { project: input.content.project, assets: refs, opId: input.opId } });
-  if (!c.ok) return fromApp(c.error);
-  if (c.value.summary.latestRevision === null) return fromApp(appError("INTERNAL"));
+  if (!c.ok) return { ...fromApp(c.error), stage: "website", outcome: createOutcome(c.error) };
+  if (c.value.summary.latestRevision === null) return { ...fromApp(appError("INTERNAL")), stage: "website", outcome: "unknown" };
   return { ok: true, summary: c.value.summary };
 }

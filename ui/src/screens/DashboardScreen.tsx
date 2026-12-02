@@ -9,6 +9,7 @@ import { Button, Dialog, Field, Icon, Notice } from "../ui/primitives";
 import { createTemporaryWorkspace, discardWorkspace, useTemporaryWorkspaces } from "../workspace/temporaryWorkspaces";
 import { AppHeader } from "./AppHeader";
 import { ImportDialog } from "./ImportDialog";
+import { ImportWebsiteDialog } from "./ImportWebsiteDialog";
 import { VerifyDialog } from "../publishing/VerifyDialog";
 import { ReconnectDialog } from "./ReconnectDialog";
 
@@ -45,6 +46,11 @@ export function DashboardScreen({ connection, navigate }: { connection: Connecti
   const [reconnecting, setReconnecting] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [importingSite, setImportingSite] = useState(false);
+  // Website import (IMP-1A) is offered only when the launcher enables it; when it is enabled but a
+  // required protection is missing, the dialog explains that (fail closed, no fallback).
+  const siteImport = connection.status?.siteImport;
+  const offerSiteImport = siteImport !== undefined && siteImport.reason !== "disabled";
   const [name, setName] = useState("");
   const [template, setTemplate] = useState<"blank" | "example">("example");
 
@@ -75,6 +81,18 @@ export function DashboardScreen({ connection, navigate }: { connection: Connecti
             >
               Import project
             </Button>
+            {offerSiteImport ? (
+              <Button
+                variant="secondary"
+                icon="upload"
+                data-testid="import-website-open"
+                aria-disabled={connected && saved.state === "ready" ? undefined : "true"}
+                title="Create a website from HTML, CSS, a ZIP archive or a Google Stitch export"
+                onClick={() => (connected && saved.state === "ready" ? setImportingSite(true) : setReconnecting(connected ? false : true))}
+              >
+                Import website
+              </Button>
+            ) : null}
             <Button
               variant="secondary"
               icon="check"
@@ -235,11 +253,22 @@ export function DashboardScreen({ connection, navigate }: { connection: Connecti
         </fieldset>
       </Dialog>
       <ImportDialog
+        connection={connection}
         open={importing}
         onClose={() => setImporting(false)}
         existing={saved.state === "ready" ? saved.sites : []}
         onImported={(id) => {
           setImporting(false);
+          navigate({ name: "editor", target: { kind: "site", id } });
+        }}
+      />
+      <ImportWebsiteDialog
+        connection={connection}
+        open={importingSite}
+        onClose={() => setImportingSite(false)}
+        existing={saved.state === "ready" ? saved.sites : []}
+        onImported={(id) => {
+          setImportingSite(false);
           navigate({ name: "editor", target: { kind: "site", id } });
         }}
       />

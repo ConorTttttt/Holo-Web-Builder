@@ -7,7 +7,7 @@ import { useState, type ReactNode } from "react";
 import type { Connection } from "../launcher/useConnection";
 import { Button, Dialog, Field, Notice } from "../ui/primitives";
 
-export function ReconnectDialog({ open, connection, onClose }: { open: boolean; connection: Connection; onClose: () => void }): ReactNode {
+export function ReconnectDialog({ open, connection, onClose, onReconnected }: { open: boolean; connection: Connection; onClose: () => void; /** Called once after a SUCCESSFUL reconnect. */ onReconnected?: () => void }): ReactNode {
   const [link, setLink] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -19,6 +19,7 @@ export function ReconnectDialog({ open, connection, onClose }: { open: boolean; 
     if (e === null) {
       setError(null);
       onClose();
+      onReconnected?.();
     } else setError(e.message);
   };
   return (
