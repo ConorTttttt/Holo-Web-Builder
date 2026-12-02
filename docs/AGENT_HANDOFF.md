@@ -48,3 +48,25 @@ One block per assignment. Update when you start, pause and finish. Keep it short
 - **Assignment / agent / branch:** Codex / `codex/imp0-universal-import`, resumed from `85ae4ac54ddbc3e47a3e442e380cba4ce238ad7a` in the existing dedicated worktree.
 - **Scope:** Detached import acceptance, fixture evidence, targeted diagnostics fixes and isolation experiments. Preserve native authoring, renderer, persistence and both product DNAs.
 - **Evidence / state:** Six archives and 18 screens inventoried. Real FORM & FIELD and Flowspace backup and editable component proofs passed. Renderer, worker and image evidence is recorded. Pinned conductor and DNA rebuild gates remain open. [IMP-0R report](importing/imp-0r.md).
+
+### IMP-0L local acceptance
+
+- **Assignment / agent / branch:** IMP-0L / Claude Code / `claude/imp0l-local-acceptance`
+  (worktree `/mnt/holochain/ows-imp0l`, from `dd495dd`; Codex's branch untouched).
+- **Scope and files:**
+  - `ui/src/importing/convert.ts` (editor key order);
+  - `ui/tests/e2e/import-live.spec.ts` and an opt-in `import-live` project in `ui/playwright.config.ts`;
+  - renderer probes in `ui/tests/import-browser.mjs`;
+  - `experiments/imp0l-import-host/` (research only);
+  - docs under `docs/importing/` and `docs/adr/renderer-profile-proposal.md`.
+  - No product route, launcher, CSP, validator, renderer, format or DNA change.
+- **Progress / tests run:**
+  - `verify-m6.sh` baseline: FAIL 31/35, explained in the report.
+  - Live import suite: host 14 passed + 1 skipped; namespace 15/15.
+  - Unit 604 passed + 1 skipped. Typecheck, fmt, isolation probe, renderer probe.
+- **Outstanding / blockers:**
+  - Private fixture package not on the machine.
+  - Owner decisions on renderer option, execution boundary, IMP-1A scope and the verification
+    fixes (steps 08/21/27/33).
+  - The local unpushed `29e0d06` in `openweb-studio-canonical`.
+- **Commits / PRs:** see the branch; no PR opened.

@@ -33,3 +33,20 @@ The dedicated `codex/de1-foundation` branch carries the DE-0 backup comparison, 
 ## Universal Importer acceptance · IMP-0R · 2 December 2026
 
 Six supplied Stitch archives and 18 viewport documents have detached validation and backup evidence. FORM & FIELD and Flowspace passed native edit and reopen checks in Chromium. Equal internal viewport measurements exposed a box-sizing difference and FORM & FIELD export overflow. Production use remains gated on owner review, pinned conductor and rebuilt DNA evidence, and an approved renderer and worker policy. [IMP-0R report](importing/imp-0r.md)
+
+## Universal Importer local acceptance · IMP-0L · 2 December 2026
+
+`claude/imp0l-local-acceptance` starts at `dd495dd`. Results:
+
+- **Live gates pass:** against the pinned 0.7.1 conductor and launcher, on synthetic candidates
+  only. Host 14 passed + 1 offline-only skip; network namespace 15/15.
+- **Real fixtures:** FORM & FIELD and Flowspace are still unavailable on this machine.
+- **DNAs:** both rebuilt hashes equal the approved values and are reproducible.
+- **`verify-m6.sh`:** FAIL 31/35. Three failures are fresh-checkout or repository defects that
+  pass with their preconditions supplied. Step 33 matched the owner's running conductor, which
+  was not touched.
+- **Importer fix:** the importer no longer opens imported sites as "Unsaved changes" (attribute
+  key order).
+- **Production import:** not enabled. Owner review is required.
+
+[IMP-0L report](importing/imp-0l.md)
