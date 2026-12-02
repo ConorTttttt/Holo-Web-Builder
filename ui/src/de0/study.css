@@ -1,1 +1,12 @@
-body{font:1rem/1.5 system-ui,sans-serif;color:#182c2b;background:#edf1ef;margin:0}main{max-width:68rem;margin:auto;padding:clamp(1rem,3vw,3rem)}h1,h2{line-height:1.15}button,input{font:inherit}button{background:white;border:1px solid #718782;border-radius:.35rem;padding:.4rem .8rem;margin:.2rem}button[aria-pressed=true]{background:#20443e;color:white}iframe{display:block;max-width:100%;height:48vh;background:white;border:1px solid #718782;box-sizing:border-box;margin:1rem 0}
+.study { max-width: 1440px; margin: auto; padding: clamp(1rem, 3vw, 2.5rem); }
+.study-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.study-layout { display: grid; grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr); gap: 1.5rem; }
+.study aside { border: 1px solid var(--ow-border, #c8d1d2); border-radius: .75rem; padding: 1rem; }
+.study fieldset { border: 0; margin: 0 0 1rem; padding: 0; min-width: 0; }
+.study legend { font-weight: 650; margin-bottom: .5rem; }
+.study aside label { display: block; margin-bottom: .6rem; overflow-wrap: anywhere; }
+.study select { display: block; width: 100%; }
+.study button[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -3px; }
+.study-preview { overflow: auto; margin: .9rem 0; border: 1px solid var(--ow-border, #c8d1d2); background: #e7ebeb; }
+.study-preview iframe { display: block; margin-inline: auto; height: 54vh; background: white; border: 0; }
+@media (max-width: 760px) { .study-layout { grid-template-columns: minmax(0, 1fr); } }

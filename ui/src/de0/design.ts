@@ -37,7 +37,28 @@ type Node = {type?:string; attributes?:Record<string,string>; components?:Node[]
 type Rule = {selectors:string[]; style:Record<string,string>};
 export type Direction = "Architectural" | "Editorial";
 
-export function propose(base:ValidatedProject, direction:Direction):ValidatedProject {
+export interface Theme {
+  direction: Direction;
+  palette: "Paper" | "Stone" | "Ink";
+  heading: keyof typeof FONT_STACKS;
+  body: keyof typeof FONT_STACKS;
+  scale: "Quiet" | "Balanced" | "Expressive";
+  density: "Compact" | "Comfortable" | "Spacious";
+  width: "Narrow" | "Standard" | "Wide";
+  radius: "Square" | "Soft" | "Rounded";
+}
+
+export function defaultTheme(direction: Direction): Theme {
+  const editorial = direction === "Editorial";
+  return {
+    direction, palette: editorial ? "Paper" : "Stone",
+    heading: editorial ? "Serif" : "System sans-serif", body: "System sans-serif",
+    scale: editorial ? "Quiet" : "Balanced", density: editorial ? "Comfortable" : "Spacious",
+    width: editorial ? "Narrow" : "Wide", radius: editorial ? "Soft" : "Square",
+  };
+}
+
+export function resolveTheme(base: ValidatedProject, theme: Theme, resets: ReadonlySet<string> = new Set()) {
   const copy=JSON.parse(serializeProject(base)) as {pages:[{frames:[{component:Node}]}];styles:Rule[]};
   const root=copy.pages[0].frames[0].component;
   const reserved=new Set<string>();
@@ -50,29 +71,57 @@ export function propose(base:ValidatedProject, direction:Direction):ValidatedPro
     const href=node.attributes?.href;
     if(href?.startsWith("#")) reserved.add(href.slice(1));
   });
-  const warm=direction==="Editorial";
-  const fill=warm?"#f7eedf":"#f3f5f3";
-  const presets:Record<string,Record<string,string>>={
-    "ow-section":{"background-color":fill,color:foreground(fill)!,"padding-top":warm?"2rem":"4rem","padding-bottom":warm?"2rem":"4rem"},
-    "ow-heading":{"font-family":warm?FONT_STACKS.Serif:FONT_STACKS["System sans-serif"],"font-size":warm?"2rem":"2.5rem","text-align":warm?"center":"left"},
-    "ow-container":{"max-width":warm?"40rem":"66rem","margin-left":"auto","margin-right":"auto"},
-    "ow-paragraph":{"max-width":warm?"36rem":"48rem","line-height":warm?"1.7":"1.5","margin-left":warm?"auto":"0","margin-right":"auto"},
-    "ow-columns":{gap:warm?"1rem":"2rem"}
+  const editorial = theme.direction === "Editorial";
+  const fill = { Paper: "#f7eedf", Stone: "#f3f5f3", Ink: "#223a3a" }[theme.palette];
+  const scale = { Quiet: "1.9rem", Balanced: "2.4rem", Expressive: "3rem" }[theme.scale];
+  const padding = { Compact: "1.5rem", Comfortable: "2.5rem", Spacious: "4rem" }[theme.density];
+  const width = { Narrow: "40rem", Standard: "54rem", Wide: "66rem" }[theme.width];
+  const radius = { Square: "0", Soft: "0.5rem", Rounded: "1.2rem" }[theme.radius];
+  if (!fill || !scale || !padding || !width || !radius || !FONT_STACKS[theme.heading] || !FONT_STACKS[theme.body]) {
+    throw Error("Choose supported design settings.");
+  }
+  const presets: Record<string, Record<string, string>> = {
+    "ow-section": { "background-color": fill, color: foreground(fill)!, "padding-top": padding, "padding-bottom": padding },
+    "ow-heading": { "font-family": FONT_STACKS[theme.heading], "font-size": scale, "text-align": editorial ? "center" : "left" },
+    "ow-container": { "max-width": width, "margin-left": "auto", "margin-right": "auto" },
+    "ow-paragraph": { "font-family": FONT_STACKS[theme.body], "max-width": editorial ? "36rem" : "48rem", "line-height": editorial ? "1.7" : "1.5", "margin-left": editorial ? "auto" : "0", "margin-right": "auto" },
+    "ow-columns": { gap: { Compact: "0.75rem", Comfortable: "1.25rem", Spacious: "2rem" }[theme.density] },
+    "ow-button": { "border-radius": radius },
   };
-  let sequence=0;
+  const overrides: { id: string; type: string; property: string; value: string }[] = [];
+  const rulesById = new Map<string, Rule[]>();
+  for (const rule of copy.styles) {
+    const id = rule.selectors[0]!.slice(1);
+    const rules = rulesById.get(id) ?? [];
+    rules.push(rule);
+    rulesById.set(id, rules);
+  }
+  let sequence = 0;
   visit(root,node=>{
     const style=presets[node.type??""];
     if(!style)return;
     let id=node.attributes?.id;
     if(!id){do{id="de-"+(++sequence)}while(reserved.has(id)); reserved.add(id);node.attributes={...node.attributes,id};}
-    const matches=copy.styles.filter(rule=>rule.selectors[0]==="#"+id);
+    const matches = rulesById.get(id) ?? [];
     const existing=Object.assign({},...matches.map(r=>r.style));
-    const additions=Object.fromEntries(Object.entries(style).filter(([key])=>!(key in existing) && (!(key==="color"||key==="background-color") || !("color" in existing || "background-color" in existing))));
+    const targetId = id;
+    const pair = ["color", "background-color"];
+    const retainPair = pair.some(key => Object.hasOwn(existing, key) && !resets.has(targetId + ":" + key));
+    const additions = Object.fromEntries(Object.entries(style).filter(([key]) => {
+      const value = existing[key];
+      if (typeof value === "string") overrides.push({ id: targetId, type: node.type!, property: key, value });
+      if (pair.includes(key) && retainPair) return false;
+      return !Object.hasOwn(existing, key) || resets.has(targetId + ":" + key);
+    }));
     const last=matches.at(-1);
     if(last) Object.assign(last.style, additions);
     else if(Object.keys(additions).length)copy.styles.push({selectors:["#"+id],style:additions});
   });
   const result=validateProject(copy);
   if(!result.ok)throw Error("This design exceeds the supported project limits.");
-  return result.project;
+  return { project: result.project, overrides };
+}
+
+export function propose(base: ValidatedProject, direction: Direction): ValidatedProject {
+  return resolveTheme(base, defaultTheme(direction)).project;
 }
