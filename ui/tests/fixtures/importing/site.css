@@ -1,0 +1,8 @@
+body { color: #24352a; font-family: Georgia, serif; }
+section { max-width: 780px; margin: 0 auto; padding: 24px 16px; }
+h1 { font-size: 26px; }
+section > .heading { font-size: 34px; }
+.summary { color: #435e49; width: 90%; }
+.plots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 640px) { .plots { grid-template-columns: 1fr; } }
+img { display: block; max-width: 100%; height: auto; }
