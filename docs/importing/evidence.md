@@ -1,4 +1,6 @@
-# IMP-0 fixture and acceptance evidence
+# Historical IMP-0 fixture and acceptance evidence
+
+The [IMP-0R report](imp-0r.md) supersedes the fixture availability, browser measurements and regression totals below.
 
 ## Inventory and compatibility
 

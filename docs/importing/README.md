@@ -1,11 +1,12 @@
 # Universal Website Importer · IMP-0 review
 
-IMP-0 is an isolated feasibility study of converting externally authored source into existing editable OpenWeb v1 components. The owner review gate is open. Five supplied Stitch archives and the synthetic local site were inspected. FORM & FIELD and its standalone mobile HTML are absent from this workspace. Evergreen Health and Beyond Borders were withheld.
+IMP-0 is an isolated feasibility study of converting externally authored source into existing editable OpenWeb v1 components. The owner review gate is open. IMP-0R inspected six Stitch archives and 18 viewport documents, including FORM & FIELD. Its mobile member is verified inside the archive. The separately named standalone attachment remains unavailable. Evergreen Health and Beyond Borders remain reserved.
 
 - [Architecture, security and production gates](architecture.md)
 - [Official Google source register and connector proposal](google-research.md)
 - [Component, CSS and design system compatibility](compatibility.md)
-- [Fixture evidence and acceptance register](evidence.md)
+- [IMP-0R acceptance report and IMP-1 prerequisites](imp-0r.md)
+- [Historical IMP-0 feasibility evidence](evidence.md)
 - [Import review and visual acceptance specification](review.md)
 - [Machine-readable fixture summary](fixture-summary.json)
 
@@ -21,7 +22,7 @@ node ui/tests/import-inventory.ts /absolute/path/to/local-fixture.zip
 OPENWEB_CHROMIUM=/usr/bin/chromium node ui/tests/import-browser.mjs /absolute/path/to/local-evidence
 ```
 
-The browser command writes synthetic source, canvas, generated preview and static-export screenshots at 390 and 1440 CSS px, measurements at six widths and two editable synthetic backups. It uses the production editor factory and renderer inside a detached test harness.
+The browser command accepts optional arguments for a local archive, explicit member path and website name after the output directory. It writes candidate and edited backups, equal-viewport comparisons and representative screenshots in that private directory. Only synthetic runs render a separately authored source reference. The worker and image commands are in the [IMP-0R report](imp-0r.md).
 
 ## Baseline
 

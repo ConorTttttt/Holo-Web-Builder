@@ -42,3 +42,9 @@ One block per assignment. Update when you start, pause and finish. Keep it short
 - **Scope:** `ui/src/importing/`, detached evidence harnesses and synthetic fixtures, development dependencies and `docs/importing/`. Existing product boundaries were called directly and had no edits.
 - **Evidence:** Five attached archives and 15 screens, local DESIGN.md and Tailwind extraction, native v1 backups and isolated Chromium editing on synthetic input. [Acceptance register](importing/evidence.md).
 - **Outstanding:** FORM & FIELD archive and mobile source, owner-local baseline reconciliation, pinned live persistence and release checks, responsive parity, worker/time and decode gates. Stop at the IMP-0 review gate.
+
+### IMP-0R acceptance closure
+
+- **Assignment / agent / branch:** Codex / `codex/imp0-universal-import`, resumed from `85ae4ac54ddbc3e47a3e442e380cba4ce238ad7a` in the existing dedicated worktree.
+- **Scope:** Detached import acceptance, fixture evidence, targeted diagnostics fixes and isolation experiments. Preserve native authoring, renderer, persistence and both product DNAs.
+- **Evidence / state:** Six archives and 18 screens inventoried. Real FORM & FIELD and Flowspace backup and editable component proofs passed. Renderer, worker and image evidence is recorded. Pinned conductor and DNA rebuild gates remain open. [IMP-0R report](importing/imp-0r.md).

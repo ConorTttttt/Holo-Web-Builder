@@ -29,3 +29,7 @@ The dedicated `codex/de1-foundation` branch carries the DE-0 backup comparison, 
 ## Universal Importer feasibility · 2 December 2026
 
 `codex/imp0-universal-import` starts at the sanitised remote Design Engine checkpoint `333e9d47e4fa3935aa4849e7734e307c8e005353`. The detached local importer and synthetic native editing proof are available for review. Five supplied archives, 15 screens and their design systems were inspected. FORM & FIELD input and conductor-backed acceptance are outstanding. Shared production editor, validation, renderer, backup/release formats and both DNAs have no changes from this assignment. IMP-1 awaits approval. [IMP-0 evidence and architecture](importing/README.md)
+
+## Universal Importer acceptance · IMP-0R · 2 December 2026
+
+Six supplied Stitch archives and 18 viewport documents have detached validation and backup evidence. FORM & FIELD and Flowspace passed native edit and reopen checks in Chromium. Equal internal viewport measurements exposed a box-sizing difference and FORM & FIELD export overflow. Production use remains gated on owner review, pinned conductor and rebuilt DNA evidence, and an approved renderer and worker policy. [IMP-0R report](importing/imp-0r.md)
