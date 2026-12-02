@@ -9,7 +9,7 @@ import { IMAGE_DIAGNOSTIC_LIMITS } from "../../../shared/unresolved-images.ts";
 import { ImportLimit, report } from "./model.ts";
 import type { Diagnostic, ImportAsset, Inspection, SourceElement, SourceNode } from "./model.ts";
 
-type Text = { type: "textnode"; content: string } | { tagName: string; components?: Text[] };
+type Text = { type: "textnode"; content: string } | { tagName: string; void?: true; components?: Text[] };
 interface Component {
   type: OwType;
   tagName?: string;
@@ -43,6 +43,10 @@ function editorKeyOrder(nodes: readonly (Component | Text)[]): void {
       node.attributes = { ...(ow === undefined ? {} : { "data-ow": ow }), ...rest, ...(id === undefined ? {} : { id }) };
     }
     if ("components" in node && node.components) editorKeyOrder(node.components as (Component | Text)[]);
+    // The editor omits an empty child list; emitting `components: []` made a container whose
+    // children were all left out (icons, vectors) open as "Unsaved changes" (IMP-1B finding on
+    // Olive & Ember, STILL and NODE ATLAS; the same in IMP-1A).
+    if ("components" in node && Array.isArray(node.components) && node.components.length === 0) delete node.components;
   }
 }
 
@@ -143,7 +147,25 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
       }
     }
 
+    /**
+     * Adjacent text runs become ONE text node (within the native length limit). The editor canvas
+     * draws each text node separately while the export writes one string, and text shaping across
+     * node boundaries differed by up to 1/32 px (IMP-1B parity finding on Olive & Ember, NODE ATLAS).
+     */
+    function merged(items: Text[]): Text[] {
+      const out: Text[] = [];
+      for (const item of items) {
+        const last = out.at(-1);
+        if (last && "type" in last && "type" in item && checkPlainText(last.content + item.content, LIMITS.maxTextLength)) {
+          out[out.length - 1] = { type: "textnode", content: last.content + item.content };
+        } else out.push(item);
+      }
+      return out;
+    }
     function flattened(nodes: SourceNode[], parent: SourceElement): Text[] {
+      return merged(flattenedRuns(nodes, parent));
+    }
+    function flattenedRuns(nodes: SourceNode[], parent: SourceElement): Text[] {
       const out: Text[] = [];
       for (const node of nodes) {
         if (node.kind === "text") {
@@ -160,7 +182,8 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
           if (node.attrs.alt) out.push(...words(node.attrs.alt, node));
         } else if (INLINE_TAGS.has(node.tag)) {
           countNode();
-          out.push(node.tag === "br" ? { tagName: "br" } : { tagName: node.tag, components: flattened(node.children, node) });
+          // `void: true` is how the editor itself writes a line break (editor-canonical, IMP-1B).
+          out.push(node.tag === "br" ? { tagName: "br", void: true } : { tagName: node.tag, components: flattened(node.children, node) });
         } else {
           if (node.tag === "a" && node.attrs.href) issue("LINK_REVIEW", "decision", "inline link",
             "The link text is retained. Inline destinations are outside native text formatting.", "interaction", node);

@@ -79,7 +79,8 @@ export const SECTION = /^(?:Document|Body|(?:Header|Nav|Main|Section|Article|Asi
 // Conservative plain text: letters, marks, digits, spaces and a little sentence punctuation.
 // URL, path, markup and CSS punctuation is never admitted; domain-like text is refused below.
 const LABEL = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} ,.'’&()-]*$/u;
-const DOMAIN_LIKE = /[\p{L}\p{N}]\.[\p{L}\p{N}]/u;
+// Domain-like text ("example.org") or function-call syntax ("url(x)") is refused as a label.
+const DOMAIN_LIKE = /[\p{L}\p{N}]\.[\p{L}\p{N}]|[\p{L}\p{N}]\(/u;
 
 export const isEditableReason = (v: unknown): v is EditableReason => typeof v === "string" && (EDITABLE_REASONS as readonly string[]).includes(v);
 export const isDecorativeReason = (v: unknown): v is DecorativeReason => typeof v === "string" && (DECORATIVE_REASONS as readonly string[]).includes(v);
