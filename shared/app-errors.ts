@@ -49,6 +49,13 @@ export const APP_ERROR_CODES = [
   "PUBLISH_OUTCOME_UNKNOWN",
   "CONFIRMATION_EXPIRED",
   "NOT_SAVED",
+  // IMP-1A: website import (isolated import process).
+  "IMPORT_UNAVAILABLE",
+  "IMPORT_BUSY",
+  "IMPORT_CANCELLED",
+  "IMPORT_DEADLINE",
+  "IMPORT_MEMORY",
+  "IMPORT_FAILED",
 ] as const;
 export type AppErrorCode = (typeof APP_ERROR_CODES)[number];
 
@@ -130,6 +137,15 @@ export const ERROR_CATALOGUE: Readonly<Record<AppErrorCode, CatalogueEntry>> = {
     retryable: false,
   },
   NOT_SAVED: { message: "Only saved versions can be published. Save your website first.", retryable: false },
+  IMPORT_UNAVAILABLE: {
+    message: "Website import is not available on this computer, because the protected import environment it needs is missing or switched off. Nothing was read or saved. You can still restore OpenWeb projects.",
+    retryable: false,
+  },
+  IMPORT_BUSY: { message: "Another import is still being checked. Wait for it to finish or cancel it, then try again.", retryable: true },
+  IMPORT_CANCELLED: { message: "The import was cancelled. Nothing was saved.", retryable: true },
+  IMPORT_DEADLINE: { message: "Checking these files took too long, so it was stopped. Nothing was saved. Try fewer or smaller files.", retryable: true },
+  IMPORT_MEMORY: { message: "Checking these files needed more memory than imports are allowed to use, so it was stopped. Nothing was saved. Try fewer or smaller files.", retryable: true },
+  IMPORT_FAILED: { message: "These files could not be checked. Nothing was saved. Try again, or choose different files.", retryable: true },
 };
 
 /** Operations that may appear in diagnostics (allowlist). */
@@ -173,6 +189,10 @@ export const OPERATIONS = [
   "publish.confirm",
   "publish.state",
   "verify.evidence",
+  // IMP-1A: website import.
+  "import.inspect",
+  "import.convert",
+  "import.cancel",
 ] as const;
 export type Operation = (typeof OPERATIONS)[number];
 

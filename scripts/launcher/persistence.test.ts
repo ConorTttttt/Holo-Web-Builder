@@ -149,7 +149,9 @@ describe("persistence handlers", () => {
   it("cover exactly the persistence paths, and call only allowlisted functions", () => {
     const persistencePaths = Object.entries(API_PATHS)
       // M5: publishing paths are served by the separate PUBLISHING_HANDLERS table (publishing.test.ts).
-      .filter(([k]) => !["session", "sessionEnd", "status", "ping", "publishStatus", "publishState", "publishPrepare", "publishConfirm", "verifyEvidence"].includes(k))
+      // IMP-1A: the website-import paths never reach Holochain; they are served by the isolated
+      // import process (scripts/launcher/import/endpoints.ts, host.test.ts).
+      .filter(([k]) => !["session", "sessionEnd", "status", "ping", "publishStatus", "publishState", "publishPrepare", "publishConfirm", "verifyEvidence", "importRun", "importCancel"].includes(k))
       .map(([, v]) => v)
       .sort();
     expect(Object.keys(PERSISTENCE_HANDLERS).sort()).toEqual(persistencePaths);

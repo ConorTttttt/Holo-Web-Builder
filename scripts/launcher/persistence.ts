@@ -240,7 +240,16 @@ export function httpStatusFor(code: AppErrorCode): number {
     case "CONDUCTOR_UNAVAILABLE":
     case "CONDUCTOR_STARTING":
     case "PUBLISHING_UNAVAILABLE":
+    case "IMPORT_UNAVAILABLE":
       return 503;
+    case "IMPORT_BUSY":
+      return 409;
+    case "IMPORT_CANCELLED":
+      return 499;
+    case "IMPORT_DEADLINE":
+      return 504;
+    case "IMPORT_MEMORY":
+      return 507;
     case "TIMEOUT":
     case "SAVE_OUTCOME_UNKNOWN":
     case "PUBLISH_OUTCOME_UNKNOWN":

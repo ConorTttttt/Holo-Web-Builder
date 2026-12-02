@@ -26,6 +26,9 @@ export const API_PATHS = {
   publishPrepare: "/api/publish/prepare",
   publishConfirm: "/api/publish/confirm",
   verifyEvidence: "/api/verify/evidence",
+  // IMP-1A: website import through the isolated import process (no Holochain access).
+  importRun: "/api/import/run",
+  importCancel: "/api/import/cancel",
 } as const;
 
 export interface SessionRequest {
@@ -53,6 +56,11 @@ export interface LauncherStatus {
   dnaHash: string | null;
   /** Milestone 5: the separate publishing app (never affects the editor). */
   publishing: PublishingStatus;
+  /**
+   * IMP-1A: website import. "available" only when the launcher was started with --site-import
+   * AND every isolation control passed its self-test; otherwise the reason (no fallback).
+   */
+  siteImport: { state: "available" | "unavailable"; reason: string | null };
 }
 
 export type PublishingState = "starting" | "running" | "disabled" | "unavailable";
@@ -82,11 +90,14 @@ export const MAX_API_BODY_BYTES = 4096;
 export const MAX_SAVE_BODY_BYTES = 256 * 1024 + 32 * 1024;
 /** Assets are limited to 1 MiB; base64 adds a third, plus a small envelope. */
 export const MAX_ASSET_BODY_BYTES = Math.ceil((1024 * 1024) / 3) * 4 + 1024;
+/** Website import: the whole selection (16 MiB) as base64, plus paths and the envelope. */
+export const MAX_IMPORT_BODY_BYTES = Math.ceil((16 * 1024 * 1024) / 3) * 4 + 128 * 1024;
 
 export function maxBodyBytes(path: string): number {
   if (path === API_PATHS.verifyEvidence || path === API_PATHS.publishPrepare || path === API_PATHS.publishConfirm) return MAX_API_BODY_BYTES;
   if (path === API_PATHS.revisionsSave || path === API_PATHS.sitesCreate) return MAX_SAVE_BODY_BYTES;
   if (path === API_PATHS.assetsPut) return MAX_ASSET_BODY_BYTES;
+  if (path === API_PATHS.importRun) return MAX_IMPORT_BODY_BYTES;
   return MAX_API_BODY_BYTES;
 }
 
@@ -251,4 +262,19 @@ export interface PublishResultDto {
 
 export interface EvidenceRequest {
   release: string;
+}
+
+// ---- IMP-1A: website import DTOs ------------------------------------------------------------
+
+export interface ImportRunRequest {
+  /** 22 base64url characters chosen by the browser for this attempt; results for any other attempt are ignored. */
+  attempt: string;
+  op: "inspect" | "convert";
+  /** The chosen source document (convert); null for inspect. */
+  source: string | null;
+  /** The person's selected files as bytes (never paths on this computer). */
+  files: { path: string; dataBase64: string }[];
+}
+export interface ImportCancelRequest {
+  attempt: string;
 }

@@ -5,14 +5,16 @@
  * Serves the built UI and a small JSON API on 127.0.0.1 only, and owns a
  * project-owned Holochain conductor with persistent data in .dev/launcher/.
  *
- * Usage: node scripts/launcher/main.ts [--port N] [--state-dir .dev/<dir>]
+ * Usage: node scripts/launcher/main.ts [--port N] [--state-dir .dev/<dir>] [--site-import]
+ *   --site-import: offer website import (IMP-1A, Linux only). It stays unavailable unless every
+ *   isolation control passes its self-test (docs/importing/execution-boundary.md).
  *   Default state dir: .dev/dna-<DNA hash prefix>/ (one directory per DNA, so a
  *   DNA change never reuses or resets older data; docs/database-transition.md).
  *   Prints a single-use launch link (valid 120 s) to this terminal.
  *   Press Enter for a new link. Ctrl+C stops everything and revokes signing.
  *
  * Machine-readable stdout lines (for tests): LAUNCHER_LISTENING <origin>,
- * LAUNCH_URL <url>, CONDUCTOR_READY, CONDUCTOR_FAILED <code>.
+ * LAUNCH_URL <url>, CONDUCTOR_READY, CONDUCTOR_FAILED <code>, SITE_IMPORT available|unavailable <reason>.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -34,6 +36,8 @@ import { ALLOWED_FUNCTIONS, DnaMismatchError, HolochainRuntime } from "./holocha
 import { httpStatusFor, isPersistencePath, PERSISTENCE_HANDLERS } from "./persistence.ts";
 import { ConfirmationStore, isPublishingPath, PUBLISHING_HANDLERS } from "./publishing.ts";
 import { SESSION_IDLE_MS, SessionStore } from "./sessions.ts";
+import { importCancel, importRun } from "./import/endpoints.ts";
+import { cancelAnyImport, probeIsolation } from "./import/host.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const UI_DIST = path.join(ROOT, "ui", "dist");
@@ -146,6 +150,8 @@ async function main(): Promise<void> {
   const sessions = new SessionStore();
   const runtime = new HolochainRuntime({ dir: STATE_DIR, happ: HAPP, dnaHash, log, publishing: { ...pubOpts, happ: PUB_HAPP, dnaHash: pubDnaHash } });
   const confirmations = new ConfirmationStore();
+  // Website import: fail closed. Probed once; never falls back to an unsandboxed process.
+  const isolation = await probeIsolation(process.argv.includes("--site-import"));
   log(`application data format (DNA) ${dnaHash}; data directory ${path.relative(ROOT, STATE_DIR)}`);
   if (existsSync(path.join(DEV_DIR, "launcher")) && path.join(DEV_DIR, "launcher") !== STATE_DIR) {
     log("note: .dev/launcher holds Milestone 2 development data for the previous DNA; it is preserved and not used");
@@ -194,9 +200,27 @@ async function main(): Promise<void> {
     projectPersistence: "holochain-private",
     dnaHash,
     publishing: { state: runtime.publishingState, network: runtime.publishingNetwork, publishingDna: runtime.publishingDna() },
+    siteImport: isolation.available ? { state: "available", reason: null } : { state: "unavailable", reason: isolation.reason },
   });
 
   async function handleApi(req: IncomingMessage, res: ServerResponse, urlPath: string): Promise<void> {
+    // The import body can be ~22 MiB: authenticate and check the declared length BEFORE reading.
+    if (urlPath === API_PATHS.importRun) {
+      const pre = sessions.check(bearerToken(req.headers.authorization));
+      if (pre !== "valid") {
+        res.setHeader("Connection", "close");
+        sendError(res, 401, appError(pre === "expired" ? "SESSION_EXPIRED" : "SESSION_REQUIRED"));
+        req.destroy();
+        return;
+      }
+      const declared = Number(req.headers["content-length"] ?? Number.NaN);
+      if (!Number.isSafeInteger(declared) || declared > maxBodyBytes(urlPath)) {
+        res.setHeader("Connection", "close");
+        sendError(res, Number.isSafeInteger(declared) ? 413 : 411, appError(Number.isSafeInteger(declared) ? "OVERSIZED" : "INVALID_INPUT", { operation: "import.inspect" }));
+        req.destroy();
+        return;
+      }
+    }
     let body: unknown;
     try {
       body = await readBody(req, maxBodyBytes(urlPath));
@@ -241,6 +265,18 @@ async function main(): Promise<void> {
         const r = await runtime.ping();
         if (r.ok) sendJson(res, 200, r);
         else sendError(res, r.error.code === "CONDUCTOR_UNAVAILABLE" ? 503 : 502, r.error);
+        return;
+      }
+      case API_PATHS.importRun: {
+        const r = await importRun(isolation, body);
+        if (r.ok) sendJson(res, 200, r);
+        else sendError(res, httpStatusFor(r.error.code), r.error);
+        return;
+      }
+      case API_PATHS.importCancel: {
+        const r = importCancel(body);
+        if (r.ok) sendJson(res, 200, r);
+        else sendError(res, httpStatusFor(r.error.code), r.error);
         return;
       }
       case API_PATHS.sessionEnd:
@@ -340,6 +376,8 @@ async function main(): Promise<void> {
   console.log("  Press Enter for a new link. Press Ctrl+C to stop (signing access is revoked on stop).");
   console.log("");
   console.log(`LAUNCHER_LISTENING ${origin}`);
+  console.log(isolation.available ? "SITE_IMPORT available" : `SITE_IMPORT unavailable ${isolation.reason}`);
+  log(isolation.available ? `website import available (isolated import process, child ${isolation.childDigest.slice(0, 12)})` : `website import unavailable: ${isolation.reason}${"detail" in isolation && isolation.detail ? ` (${isolation.detail})` : ""}`);
   log(`listening on ${origin}`);
   printLaunchLink();
 
@@ -350,6 +388,7 @@ async function main(): Promise<void> {
   onShutdown(async () => {
     log("shutting down: ending sessions, revoking signing capability, stopping conductor");
     sessions.endAll();
+    cancelAnyImport();
     server.close();
     const { revoked } = await runtime.stop();
     console.log(`LAUNCHER_STOPPED revoked=${revoked}`);
