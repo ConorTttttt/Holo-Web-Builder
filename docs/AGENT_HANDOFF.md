@@ -35,3 +35,10 @@ One block per assignment. Update when you start, pause and finish. Keep it short
 - **Scope:** DE-0 and DE-1 backup-copy prototypes, GrapesJS and browser tests, proposed persistence ADR and integration evidence.
 - **Review gate:** verify the active local checkout and conductor. Prove rollback preserves existing Redo, review the responsive renderer profile, confirm the Vite lifecycle cause and obtain approval for the authoring format before live Apply.
 - **Evidence:** [Integration review](design-engine-integration-review.md).
+
+### Universal Website Importer feasibility
+
+- **Assignment / agent / branch:** IMP-0A/B/C / Codex / `codex/imp0-universal-import`.
+- **Scope:** `ui/src/importing/`, detached evidence harnesses and synthetic fixtures, development dependencies and `docs/importing/`. Existing product boundaries were called directly and had no edits.
+- **Evidence:** Five attached archives and 15 screens, local DESIGN.md and Tailwind extraction, native v1 backups and isolated Chromium editing on synthetic input. [Acceptance register](importing/evidence.md).
+- **Outstanding:** FORM & FIELD archive and mobile source, owner-local baseline reconciliation, pinned live persistence and release checks, responsive parity, worker/time and decode gates. Stop at the IMP-0 review gate.

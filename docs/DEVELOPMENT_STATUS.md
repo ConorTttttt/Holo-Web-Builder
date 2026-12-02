@@ -25,3 +25,7 @@ exist in `/mnt/holochain/openweb-studio`. See `docs/AGENT_HANDOFF.md`.
 ## Design Engine feasibility checkpoint · 2 December 2026
 
 The dedicated `codex/de1-foundation` branch carries the DE-0 backup comparison, DE-1 theme inspector prototype, and the production integration review. DE-0 at `fa9b0357ae3fdf1cf7861b1ca88c63495218250e` is an ancestor of the DE-1 prototype at `9ba9505abb49d26224c104fd6f5965bdc0a85850`. The checkpoint is incomplete for production integration. The authoritative checkout and conductor need local verification. [Integration review](design-engine-integration-review.md)
+
+## Universal Importer feasibility · 2 December 2026
+
+`codex/imp0-universal-import` starts at the sanitised remote Design Engine checkpoint `333e9d47e4fa3935aa4849e7734e307c8e005353`. The detached local importer and synthetic native editing proof are available for review. Five supplied archives, 15 screens and their design systems were inspected. FORM & FIELD input and conductor-backed acceptance are outstanding. Shared production editor, validation, renderer, backup/release formats and both DNAs have no changes from this assignment. IMP-1 awaits approval. [IMP-0 evidence and architecture](importing/README.md)
