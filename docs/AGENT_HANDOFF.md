@@ -70,3 +70,26 @@ One block per assignment. Update when you start, pause and finish. Keep it short
     fixes (steps 08/21/27/33).
   - The local unpushed `29e0d06` in `openweb-studio-canonical`.
 - **Commits / PRs:** see the branch; no PR opened.
+
+### IMP-0L closure and IMP-1A
+
+- **Assignment / agent / branch:** IMP-1A / Claude Code / `claude/imp0l-local-acceptance`
+  (worktree `/mnt/holochain/ows-imp0l`; fresh verification worktree `/mnt/holochain/ows-imp1a-verify`).
+- **Scope and files:**
+  - `scripts/launcher/import/` (isolated import process), `shared/import-protocol.ts`, and
+    launcher wiring (`main.ts`, typed errors, two endpoints);
+  - `ui/src/screens/ImportWebsiteDialog.tsx`, `ImportOutcome.tsx`, and honest outcomes in
+    `ImportDialog.tsx`;
+  - the publish preflight;
+  - renderer Option A (`createEditor.ts`);
+  - verification fixes (`check-owned-processes.sh`, `verify-m6.sh`, `verify-imp1a.sh`);
+  - tests and docs.
+  - No DNA, backup, renderer-byte, release-format or CSP change.
+- **Tests:** see the IMP-1A report (fresh-worktree `verify-m6` and `verify-imp1a`, Gate B
+  10/10, live 15+1, isolation 11/11 ×4, renderer gate 108 measurements).
+- **Outstanding:**
+  - owner release decision;
+  - the `29e0d06` fast-forward proposal;
+  - macOS/Windows sandboxes;
+  - canvas image-size parity;
+  - Profile 2 with DE-1.

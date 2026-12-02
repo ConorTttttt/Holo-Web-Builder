@@ -1,7 +1,10 @@
 # Proposed ADR · Renderer profiles and canvas/export parity
 
-**Status** Proposed for owner review (IMP-0L). No code, renderer output, persistent format or DNA
-is changed by this proposal. Evidence: [IMP-0R](../importing/imp-0r.md) §Native editing and
+**Status** Option A **implemented** (IMP-1A, owner-approved interim): the editor canvas no longer
+applies a `border-box` reset (`ui/src/editor/createEditor.ts`, `protectedCss: "body { margin: 0; }"`).
+Static renderer bytes are unchanged (`openweb-studio-static/1`). Profile 2 remains a proposal, gated
+with DE-1. The rest of this section was written for the IMP-0L proposal; the measured outcome is in
+"Option A result" below. Evidence: [IMP-0R](../importing/imp-0r.md) §Native editing and
 renderer comparison; [IMP-0L](../importing/imp-0l.md) §Renderer experiment.
 
 ## Problem
@@ -106,3 +109,38 @@ Byte-identity of v1 outputs for every committed export and release fixture; v1/v
 revision; restore across profiles; mixed-profile backup import into a second installation;
 signed release of a v2 revision verified by an independent peer; canvas/export geometry parity
 at six widths with zoom 100 %/125 %/200 %; placeholder accounting in review, canvas and export.
+
+## Option A result (IMP-1A, measured)
+
+Harness: `node ui/tests/renderer-parity.mjs <private-dir> <manifest>`. It covers:
+
+- **Projects:** two committed existing websites (`valid-basic.json`, the `synthetic-bakery`
+  editable backup), two synthetic importer candidates (Field Notes, and a box-model study with
+  padding plus explicit widths, padded max-width containers, columns and a sized image), and
+  the real FORM & FIELD and Flowspace candidates.
+- **Viewports:** 320/390/768/1,024/1,440/1,920 CSS px internal viewports, each at device scale
+  1, 1.25 and 2. That is the CSS-pixel effect of 100/125/200 % browser zoom at a fixed CSS
+  viewport; real browser zoom also narrows the CSS viewport, which the width range covers.
+- **Count:** 108 measurements.
+
+| Measure | Before Option A | After Option A |
+| --- | ---: | ---: |
+| Worst layout difference, canvas vs export (every element with an id, images excluded) | **96 px** (FORM & FIELD), 80 px (Flowspace) | **0 px** at every width and scale |
+| Generated preview vs export | 0 px | 0 px |
+| Horizontal overflow | Export: FORM & FIELD 320–1,024 px, box-model 320/390 px. The canvas hid some of it. | Canvas and export overflow at **exactly the same** widths |
+| Missing-image placeholders | Canvas shows them; export omits them | Unchanged (owner decision): FORM & FIELD 5, Flowspace 4, both existing fixtures 1 each, disclosed in import review, export dialog and publish preflight |
+
+**Remaining difference: images with a stored picture.** The canvas draws an image as a
+full-width block with the picture as background; the export uses `<img>` at the picture's
+natural size (e.g. 320 px). Up to 460 px wide on the synthetic Field Notes image, which has
+no explicit width. This is independent of box-sizing and unchanged by Option A. A
+canvas-only fix (sizing image blocks from the registry's known natural width and height) is
+proposed as follow-up work and is not part of this change.
+
+**What Option A does not do:** it does not fix v1 export overflow. It makes the canvas show it
+honestly. FORM & FIELD still overflows at 320–1,024 px in export; import review and the publish
+preflight say so. Profile 2 (border-box plus scoped emergency wrapping in export) measured 0 px
+against the old canvas in IMP-0L, but is a persistent renderer change gated with DE-1.
+
+**Editor regressions:** the existing editor, persistence, portability, publishing and hosting
+browser suites run in `verify-m6.sh` with Option A in place (see the IMP-1A report).

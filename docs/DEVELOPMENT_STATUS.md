@@ -50,3 +50,21 @@ Six supplied Stitch archives and 18 viewport documents have detached validation 
 - **Production import:** not enabled. Owner review is required.
 
 [IMP-0L report](importing/imp-0l.md)
+
+## Website import · IMP-1A · 2 December 2026
+
+`claude/imp0l-local-acceptance`. With the real fixtures (SHA-256 verified, held outside git):
+
+- **FORM & FIELD and Flowspace** pass every live gate, and **Gate B passes 10/10**: Import
+  website from the original ZIP or HTML files → isolated conversion → review → private website →
+  edit → restart → restore → independent backup owner → export → signed release.
+- **Website import** is implemented for Linux in an isolated sandbox:
+  - cgroup limits plus bubblewrap plus Node's permission model;
+  - adversarial tests 11/11;
+  - fail closed;
+  - **off by default** (`--site-import`).
+- **Renderer Option A** (canvas = v1 export layout, 0 px over 108 measurements); export bytes
+  are unchanged.
+- **Verification:** steps 08/21/27/33 fixed.
+- **No DNA change.**
+- **Awaiting owner release review.** [IMP-1A report](importing/imp-1a.md)

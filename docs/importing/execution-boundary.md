@@ -1,7 +1,16 @@
 # Import execution boundary · research and recommendation (IMP-0L)
 
-**Status** Research for owner review. Nothing here is wired into the launcher, the editor or
-any production route. The prototype lives in
+**Status** The recommendation below is now **implemented for Linux** (IMP-1A):
+
+- `scripts/launcher/import/` holds the host, child, bundle build, endpoints and adversarial tests.
+- The threat model is in [website-import-isolation.md](../security/website-import-isolation.md).
+- The production stack replaces `unshare` + `env -i` with **bubblewrap**: a mount namespace
+  holding only the Node runtime's Nix closure and the one bundled child file.
+- `systemd-run` limits gain `OOMPolicy=kill`.
+- It stays fail closed and switched off unless the launcher is started with `--site-import`.
+
+The text below is the IMP-0L research record. When it was written, nothing here was wired into
+the launcher, the editor or any production route. The prototype lives in
 [`experiments/imp0l-import-host/`](../../experiments/imp0l-import-host/) and only runs when
 invoked by hand. CSP, launcher API and both DNAs are unchanged.
 

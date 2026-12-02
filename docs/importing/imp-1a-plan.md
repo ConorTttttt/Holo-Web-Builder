@@ -1,6 +1,6 @@
 # IMP-1A · smallest useful production import (plan for owner approval)
 
-**Status** Plan only. Not started. Requires owner approval of this scope, the execution
+**Status** Implemented on `claude/imp0l-local-acceptance` (see [IMP-1A report](imp-1a.md)); off by default, Linux only, awaiting owner release review. The plan below is the approved scope. Requires owner approval of this scope, the execution
 boundary ([execution boundary](execution-boundary.md)) and the renderer interim
 ([renderer proposal](../adr/renderer-profile-proposal.md), Option A or "preview-only").
 
