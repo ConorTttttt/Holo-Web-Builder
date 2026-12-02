@@ -2,10 +2,20 @@ import { FONT_STACKS } from "../project/schema";
 import { validateProject, serializeProject, type ValidatedProject } from "../project/validate";
 
 export function luminance(hex: string): number | undefined {
-  if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) return undefined;
-  const digits = hex.length === 4 ? [...hex.slice(1)].map(c => c+c).join("") : hex.slice(1);
-  const channels = digits.match(/../g)!.map(c => {
-    const s = parseInt(c,16)/255;
+  let bytes: number[];
+  const color = hex.trim();
+  if (/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(color)) {
+    const digits = color.length <= 5 ? [...color.slice(1)].map(c => c+c).join("") : color.slice(1);
+    bytes = digits.match(/../g)!.map(c => parseInt(c, 16));
+    if (bytes.length === 4 && bytes.pop() !== 255) return undefined;
+  } else {
+    const rgb = /^rgb(a?)\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(1(?:\.0+)?))?\s*\)$/i.exec(color);
+    if (!rgb || Boolean(rgb[1]) !== Boolean(rgb[5])) return undefined;
+    bytes = rgb.slice(2,5).map(Number);
+    if (bytes.some(c => c > 255)) return undefined;
+  }
+  const channels = bytes.map(byte => {
+    const s = byte/255;
     return s <= .04045 ? s/12.92 : ((s+.055)/1.055)**2.4;
   });
   return channels[0]!*.2126 + channels[1]!*.7152 + channels[2]!*.0722;

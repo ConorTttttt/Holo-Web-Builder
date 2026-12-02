@@ -29,3 +29,9 @@ it("compares unrounded solids and abstains on unknown backgrounds",()=>{
  expect(foreground("transparent")).toBeUndefined();
  expect(contrast("#ffffff80","bad")).toBeUndefined();
 });
+it("accepts opaque RGB and requires review for translucent or out-of-range channels",()=>{
+ expect(contrast("rgb(255,255,255)","#000f")).toBe(21);
+ expect(contrast("rgba(255,255,255,1)","#000000ff")).toBe(21);
+ expect(foreground("rgb(256,0,0)")).toBeUndefined();
+ expect(foreground("#abcd")).toBeUndefined();
+});
