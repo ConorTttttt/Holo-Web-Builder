@@ -27,6 +27,9 @@ INVENTORY="${OPENWEB_IMP1B_INVENTORY:-}"
 NETNS=(unshare --user --map-root-user --net bash -c)
 AS_USER="unshare --user --map-user=$(id -u) --map-group=$(id -g)"
 hashes="w=\$(hc dna hash dnas/site_builder/workdir/site_builder.dna); p=\$(hc dna hash dnas/publishing/workdir/openweb_publishing.dna); echo website \$w; echo publishing \$p; test \"\$w\" = $WEB_DNA && test \"\$p\" = $PUB_DNA"
+# Absolute evidence directory: some steps run from ui/ (Playwright), where a relative path would
+# write evidence into the checkout.
+OUT="$ROOT/$OUT"
 export OPENWEB_VERIFY_OUT="$OUT"
 
 # 01: baseline, platform and the private fixture inventory (no fixture byte is copied or logged).
