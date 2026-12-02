@@ -56,7 +56,11 @@ export function editorConfig(container: HTMLElement | undefined): EditorConfig {
     // External drops (other web pages, files, the desktop) would be parsed as HTML,
     // links, images or even JSON component definitions. Only our palette may drop.
     canvas: { scripts: [], styles: [], frameStyle: CANVAS_CSS, allowExternalDrop: false },
-    protectedCss: "* { box-sizing: border-box; } body { margin: 0; }",
+    // The canvas lays out exactly like the v1 static export, which sets no box-sizing (browser
+    // default content-box). A border-box reset here made padded elements with a width or
+    // max-width narrower in the canvas than in every exported and published website (IMP-0L,
+    // docs/adr/renderer-profile-proposal.md, Option A). Export bytes are unchanged.
+    protectedCss: "body { margin: 0; }",
     canvasCss: "",
     plugins: [registerComponentTypes],
   };
