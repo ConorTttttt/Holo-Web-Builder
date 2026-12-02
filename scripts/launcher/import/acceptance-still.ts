@@ -2,6 +2,7 @@
  * IMP-1B STILL acceptance runner (owner-run; private fixture outside git):
  *
  *   node scripts/launcher/import/acceptance-still.ts <still-archive.zip> <document-id> [out.json]
+ *   node scripts/launcher/import/acceptance-still.ts --private <dir with manifest.json> [out.json]
  *
  * Runs the REAL production path: probeIsolation → isolated convert → isolated optimise
  * (png-lossless, then webp-lossless) through runImport, i.e. the bubblewrap + cgroup sandbox and
@@ -19,7 +20,15 @@ import { probeIsolation, runImport } from "./host.ts";
 import { OPT, type Mode } from "../../../shared/optimise-protocol.ts";
 import { decodePngReference } from "../../../shared/png-reference-decode.ts";
 
-const [archive, documentId, outFile] = process.argv.slice(2);
+import { resolve } from "node:path";
+const args = process.argv.slice(2);
+let archive: string | undefined, documentId: string | undefined, outFile: string | undefined;
+if (args[0] === "--private") {
+  const dir = args[1]!;
+  const m = (JSON.parse(readFileSync(resolve(dir, "manifest.json"), "utf8")) as { name: string; archive: string; document: string }[]).find((x) => /still/i.test(x.name));
+  if (!m) throw new Error("STILL is not in the private manifest");
+  [archive, documentId, outFile] = [resolve(dir, m.archive), m.document, args[2]];
+} else [archive, documentId, outFile] = args;
 if (!archive || !documentId) throw new Error("usage: acceptance-still.ts <archive.zip> <document-id> [out.json]");
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const attempt = () => randomBytes(16).toString("base64url");
