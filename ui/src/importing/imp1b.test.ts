@@ -151,7 +151,7 @@ describe("IMP-1B diagnostics contract", () => {
     expect(checkUnresolvedImages(new Array(513).fill(records[0]))).toBe(false);
   });
   it("labels come from alt text only and refuse URLs, paths and markup", () => {
-    expect(sanitiseImageLabel("Limestone courtyard, 1970s", "missing_local_image")).toBe("Limestone courtyard, 1970s");
+    expect(sanitiseImageLabel("Brick workshop, 1970s", "missing_local_image")).toBe("Brick workshop, 1970s");
     for (const x of ["https://x.org/a.png", "www.example.com", "<b>hi</b>", "a/b/c.png", "url(x)", "x‮y"]) expect(sanitiseImageLabel(x, "unsupported_svg")).toBe("Vector graphic");
     expect(sanitiseImageLabel("a".repeat(300), "invalid_image")).toHaveLength(120);
   });
