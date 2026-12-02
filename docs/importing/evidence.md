@@ -37,16 +37,16 @@ All 15 available screens produced partial candidates. Each passed the existing n
 
 | Measure | Observed |
 | --- | --- |
-| Candidate project JSON | 38,713–147,217 bytes across 15 screens, below 256 KiB. The largest candidate is Flowspace desktop. |
+| Candidate project JSON | 38,824–149,817 bytes across 15 screens, below 256 KiB. The largest candidate is Flowspace desktop. |
 | Candidate resource / project limits | At most 778 native component records and 380 style rules in the measured projects. One accepted distinct embedded asset. |
-| Website output | 25,560–919,836 bytes including the manifest, below 5 MiB. Missing images may produce editor placeholders and are omitted by the static renderer. |
-| Inspection elapsed, one run | 201–2,123 ms per archive, including inert parsing, local Tailwind conversion and asset inspection. |
+| Website output | 25,661–922,204 bytes including the manifest, below 5 MiB. Missing images may produce editor placeholders and are omitted by the static renderer. |
+| Inspection elapsed, one run | 178–1,744 ms per archive, including inert parsing, local Tailwind conversion and asset inspection. |
 | Node process peak RSS, repeat sweep | 531,448 KiB for all five archives and their 15 candidate backup, read-back and export checks in one process. This includes Tailwind and Node runtime memory. The result makes peak memory and worker isolation production gates. |
-| Native projection elapsed, one run | 3–32 ms per screen, including the validator. Excludes native backup/read-back and export. Cloud timing has compiler warm-up and CPU variability. |
+| Native projection elapsed, one run | 3–25 ms per screen, including the validator. Excludes native backup/read-back and export. Cloud timing has compiler warm-up and CPU variability. |
 
 Loose semantic HTML/CSS with supplied local image and the same content as a strictly contained ZIP produced identical canonical native projects. Two image references shared one raster digest. Repeat static export produced equal generated files and manifest. Chromium 156 with sandbox enabled demonstrated native GrapesJS editing of a heading, paragraph, image reference and description, link destination, section order, colour, font size and section spacing. The edited backup passed native read-back and reloaded to a matching editor snapshot.
 
-The synthetic source is intentionally local and contains no scripts. Raw Stitch HTML was never rendered as a visual baseline. At 320, 390, 768, 1024, 1440 and 1920 px the generated preview and static export agreed on heading content, colour, font size and measured geometry, with no page overflow. The synthetic source and canvas agreed on the measured heading text, colour and size. Canvas geometry differs at several widths. Its measured iframe widths were 272, 332, 653, 870, 1224 and 1632 px respectively. Its styling also changes around the native breakpoint. The harness checks the headed page at those actual sizes. It recorded zero external page requests. Screen captures exist at outer widths 390 and 1440. Real zoom, screenshot diffs, equal-width canvas parity, whole-page semantic and fidelity scoring, Holochain save/reopen and restored revision remain unverified.
+The synthetic source is intentionally local and contains no scripts. Raw Stitch HTML was never rendered as a visual baseline. At 320, 390, 768, 1024, 1440 and 1920 px the generated preview and static export agreed on heading content, colour, font size and measured geometry, with no page overflow. The synthetic source and canvas agreed on the measured heading text, colour and size. Canvas geometry differs at several widths. Its measured iframe widths were 272, 332, 653, 870, 1224 and 1632 px respectively. Its styling also changes around the native breakpoint. The harness checks the headed page at those actual sizes and verifies that the ordinary synthetic link retains its unfilled surface in each rendering. It recorded zero external page requests. Screen captures exist at outer widths 390 and 1440. Real zoom, screenshot diffs, equal-width canvas parity, whole-page semantic and fidelity scoring, Holochain save/reopen and restored revision remain unverified.
 
 ## Regression runs
 

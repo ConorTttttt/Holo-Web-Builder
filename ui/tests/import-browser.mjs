@@ -113,7 +113,9 @@ try {
     const heading = document.querySelector("h1");
     const style = document.defaultView.getComputedStyle(heading);
     const bounds = heading.getBoundingClientRect();
-    return { viewport: document.defaultView.innerWidth, title: heading.textContent, color: style.color, fontSize: style.fontSize,
+    const link = document.querySelector("a[href]");
+    const linkStyle = document.defaultView.getComputedStyle(link);
+    return { linkBackground: linkStyle.backgroundColor, viewport: document.defaultView.innerWidth, title: heading.textContent, color: style.color, fontSize: style.fontSize,
       x: Math.round(bounds.x), width: Math.round(bounds.width), overflows: document.documentElement.scrollWidth > document.defaultView.innerWidth };
   };
   for (const width of [320, 390, 768, 1024, 1440, 1920]) {
@@ -133,6 +135,7 @@ try {
       assert.equal(observed.title, "Field Notes");
       assert.equal(observed.color, "rgb(36, 53, 42)");
       assert.equal(observed.fontSize, "34px");
+      assert.equal(observed.linkBackground, "rgba(0, 0, 0, 0)");
       assert.equal(observed.overflows, false, JSON.stringify({ width, ref, output, canvas }));
     }
     measures.push({ width, syntheticSource: ref, export: output, preview: candidateView, canvas });

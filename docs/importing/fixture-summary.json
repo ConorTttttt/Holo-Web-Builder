@@ -5,7 +5,7 @@
       "file": "stitch_still_sustainable_homeware_storefront.zip",
       "bytes": 3342241,
       "sha256": "4457fceedbdeecae17bcda709960dcb1d7c60d0d3a1309114f33d56a2e943a32",
-      "inspectionMs": 2123,
+      "inspectionMs": 1744,
       "members": [
         {
           "path": "stitch_still_sustainable_homeware_storefront/",
@@ -256,7 +256,7 @@
             "native": {
               "components": 546,
               "styleRules": 292,
-              "bytes": 101384
+              "bytes": 103049
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -272,15 +272,16 @@
               "LANGUAGE_EXPORT_ONLY": 1,
               "LINKED_CONTAINER": 4,
               "LINK_REVIEW": 8,
+              "LINK_STYLE_APPROXIMATED": 15,
               "SEMANTIC_ATTRIBUTES": 22,
               "STRUCTURE_APPROXIMATED": 47,
               "TEXT_ROLE_APPROXIMATED": 1,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
-            "ms": 32,
-            "backupBytes": 101920,
+            "ms": 25,
+            "backupBytes": 103585,
             "reopened": true,
-            "exportBytes": 68128
+            "exportBytes": 69643
           }
         },
         {
@@ -445,7 +446,7 @@
             "native": {
               "components": 315,
               "styleRules": 151,
-              "bytes": 53651
+              "bytes": 54206
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -461,14 +462,15 @@
               "LANGUAGE_EXPORT_ONLY": 1,
               "LINKED_CONTAINER": 4,
               "LINK_REVIEW": 5,
+              "LINK_STYLE_APPROXIMATED": 5,
               "SEMANTIC_ATTRIBUTES": 6,
               "STRUCTURE_APPROXIMATED": 22,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
-            "ms": 10,
-            "backupBytes": 54186,
+            "ms": 8,
+            "backupBytes": 54741,
             "reopened": true,
-            "exportBytes": 35720
+            "exportBytes": 36225
           }
         },
         {
@@ -645,7 +647,7 @@
             "native": {
               "components": 419,
               "styleRules": 210,
-              "bytes": 73787
+              "bytes": 75119
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -660,14 +662,15 @@
               "LANGUAGE_EXPORT_ONLY": 1,
               "LINKED_CONTAINER": 4,
               "LINK_REVIEW": 4,
+              "LINK_STYLE_APPROXIMATED": 12,
               "SEMANTIC_ATTRIBUTES": 7,
               "STRUCTURE_APPROXIMATED": 32,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
-            "ms": 6,
-            "backupBytes": 74322,
+            "ms": 7,
+            "backupBytes": 75654,
             "reopened": true,
-            "exportBytes": 49276
+            "exportBytes": 50488
           }
         }
       ],
@@ -1025,7 +1028,7 @@
       "file": "stitch_olive_ember_restaurant_website.zip",
       "bytes": 33731,
       "sha256": "ee06d8cf13288c4f3316114e2411f9b0feb6bcde6fe1f26a47cdb712a974b120",
-      "inspectionMs": 254,
+      "inspectionMs": 245,
       "members": [
         {
           "path": "stitch_olive_ember_restaurant_website/",
@@ -1285,7 +1288,7 @@
             "native": {
               "components": 528,
               "styleRules": 253,
-              "bytes": 91709
+              "bytes": 92818
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -1297,15 +1300,16 @@
               "INLINE_FLATTENED": 62,
               "INTERACTION_STATIC": 13,
               "LANGUAGE_EXPORT_ONLY": 1,
+              "LINK_STYLE_APPROXIMATED": 10,
               "SEMANTIC_ATTRIBUTES": 10,
               "STRUCTURE_APPROXIMATED": 24,
               "TEXT_ROLE_APPROXIMATED": 12,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
-            "ms": 13,
-            "backupBytes": 92244,
+            "ms": 12,
+            "backupBytes": 93353,
             "reopened": true,
-            "exportBytes": 61770
+            "exportBytes": 62779
           }
         },
         {
@@ -1471,7 +1475,7 @@
             "native": {
               "components": 321,
               "styleRules": 155,
-              "bytes": 57986
+              "bytes": 58529
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -1483,15 +1487,16 @@
               "INLINE_FLATTENED": 28,
               "INTERACTION_STATIC": 14,
               "LANGUAGE_EXPORT_ONLY": 1,
+              "LINK_STYLE_APPROXIMATED": 7,
               "SEMANTIC_ATTRIBUTES": 11,
               "STRUCTURE_APPROXIMATED": 20,
               "TEXT_ROLE_APPROXIMATED": 9,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
-            "ms": 6,
-            "backupBytes": 58521,
+            "ms": 5,
+            "backupBytes": 59064,
             "reopened": true,
-            "exportBytes": 39962
+            "exportBytes": 40459
           }
         },
         {
@@ -1672,7 +1677,7 @@
             "native": {
               "components": 357,
               "styleRules": 179,
-              "bytes": 64702
+              "bytes": 65257
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -1684,15 +1689,16 @@
               "INLINE_FLATTENED": 33,
               "INTERACTION_STATIC": 13,
               "LANGUAGE_EXPORT_ONLY": 1,
+              "LINK_STYLE_APPROXIMATED": 5,
               "SEMANTIC_ATTRIBUTES": 10,
               "STRUCTURE_APPROXIMATED": 21,
               "TEXT_ROLE_APPROXIMATED": 12,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
-            "ms": 6,
-            "backupBytes": 65237,
+            "ms": 5,
+            "backupBytes": 65792,
             "reopened": true,
-            "exportBytes": 44294
+            "exportBytes": 44799
           }
         }
       ],
@@ -1921,7 +1927,7 @@
       "file": "stitch_node_atlas_distributed_platform_website.zip",
       "bytes": 27236,
       "sha256": "4129ccfd091ac06ee3910a28098c8683832e1c7da5ffab1aafcc089db3b5c79d",
-      "inspectionMs": 234,
+      "inspectionMs": 216,
       "members": [
         {
           "path": "stitch_node_atlas_distributed_platform_website/",
@@ -2192,7 +2198,7 @@
             "native": {
               "components": 647,
               "styleRules": 316,
-              "bytes": 122482
+              "bytes": 125055
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -2205,15 +2211,16 @@
               "INTERACTION_STATIC": 16,
               "LANGUAGE_EXPORT_ONLY": 1,
               "LINK_REVIEW": 3,
+              "LINK_STYLE_APPROXIMATED": 23,
               "SEMANTIC_ATTRIBUTES": 11,
               "STRUCTURE_APPROXIMATED": 35,
               "TEXT_ROLE_APPROXIMATED": 24,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
-            "ms": 16,
-            "backupBytes": 123018,
+            "ms": 14,
+            "backupBytes": 125591,
             "reopened": true,
-            "exportBytes": 85127
+            "exportBytes": 87468
           }
         },
         {
@@ -2382,7 +2389,7 @@
             "native": {
               "components": 202,
               "styleRules": 115,
-              "bytes": 43729
+              "bytes": 43860
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -2394,15 +2401,16 @@
               "INLINE_FLATTENED": 28,
               "INTERACTION_STATIC": 10,
               "LANGUAGE_EXPORT_ONLY": 1,
+              "LINK_STYLE_APPROXIMATED": 1,
               "SEMANTIC_ATTRIBUTES": 7,
               "STRUCTURE_APPROXIMATED": 18,
               "TEXT_ROLE_APPROXIMATED": 10,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
-            "ms": 4,
-            "backupBytes": 44264,
+            "ms": 3,
+            "backupBytes": 44395,
             "reopened": true,
-            "exportBytes": 32086
+            "exportBytes": 32205
           }
         },
         {
@@ -2583,7 +2591,7 @@
             "native": {
               "components": 287,
               "styleRules": 157,
-              "bytes": 60233
+              "bytes": 61141
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -2595,15 +2603,16 @@
               "INLINE_FLATTENED": 38,
               "INTERACTION_STATIC": 10,
               "LANGUAGE_EXPORT_ONLY": 1,
+              "LINK_STYLE_APPROXIMATED": 8,
               "SEMANTIC_ATTRIBUTES": 7,
               "STRUCTURE_APPROXIMATED": 23,
               "TEXT_ROLE_APPROXIMATED": 13,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
             "ms": 7,
-            "backupBytes": 60768,
+            "backupBytes": 61676,
             "reopened": true,
-            "exportBytes": 43393
+            "exportBytes": 44219
           }
         }
       ],
@@ -2694,7 +2703,7 @@
       "file": "stitch_common_ground_editorial_magazine.zip",
       "bytes": 29965,
       "sha256": "48c2b46b65f79bdda3f6eb1d72ab85d22b0ae8d378ef8ce3c407c62d35c5898c",
-      "inspectionMs": 201,
+      "inspectionMs": 178,
       "members": [
         {
           "path": "stitch_common_ground_editorial_magazine/",
@@ -2931,7 +2940,7 @@
             "native": {
               "components": 538,
               "styleRules": 233,
-              "bytes": 85685
+              "bytes": 85907
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -2945,15 +2954,16 @@
               "LANGUAGE_EXPORT_ONLY": 1,
               "LINKED_CONTAINER": 4,
               "LINK_REVIEW": 19,
+              "LINK_STYLE_APPROXIMATED": 2,
               "SEMANTIC_ATTRIBUTES": 8,
               "STRUCTURE_APPROXIMATED": 35,
               "TEXT_ROLE_APPROXIMATED": 4,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
             "ms": 7,
-            "backupBytes": 86220,
+            "backupBytes": 86442,
             "reopened": true,
-            "exportBytes": 56387
+            "exportBytes": 56589
           }
         },
         {
@@ -3105,7 +3115,7 @@
             "native": {
               "components": 253,
               "styleRules": 103,
-              "bytes": 38713
+              "bytes": 38824
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -3118,15 +3128,16 @@
               "INTERACTION_STATIC": 10,
               "LANGUAGE_EXPORT_ONLY": 1,
               "LINK_REVIEW": 3,
+              "LINK_STYLE_APPROXIMATED": 1,
               "SEMANTIC_ATTRIBUTES": 9,
               "STRUCTURE_APPROXIMATED": 22,
               "TEXT_ROLE_APPROXIMATED": 1,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
             "ms": 3,
-            "backupBytes": 39248,
+            "backupBytes": 39359,
             "reopened": true,
-            "exportBytes": 25560
+            "exportBytes": 25661
           }
         },
         {
@@ -3284,7 +3295,7 @@
             "native": {
               "components": 346,
               "styleRules": 147,
-              "bytes": 53450
+              "bytes": 53672
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -3298,15 +3309,16 @@
               "LANGUAGE_EXPORT_ONLY": 1,
               "LINKED_CONTAINER": 4,
               "LINK_REVIEW": 1,
+              "LINK_STYLE_APPROXIMATED": 2,
               "SEMANTIC_ATTRIBUTES": 8,
               "STRUCTURE_APPROXIMATED": 25,
               "TEXT_ROLE_APPROXIMATED": 3,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
-            "ms": 5,
-            "backupBytes": 53985,
+            "ms": 4,
+            "backupBytes": 54207,
             "reopened": true,
-            "exportBytes": 35008
+            "exportBytes": 35210
           }
         }
       ],
@@ -3523,7 +3535,7 @@
       "file": "stitch_flowspace_saas_landing_page.zip",
       "bytes": 2475807,
       "sha256": "6a5c38a7fa8db50067cb3f9328ff89a543011133a64134b48d6c10db5e95b0e7",
-      "inspectionMs": 877,
+      "inspectionMs": 629,
       "members": [
         {
           "path": "stitch_flowspace_saas_landing_page/",
@@ -3777,7 +3789,7 @@
             "native": {
               "components": 778,
               "styleRules": 380,
-              "bytes": 147217
+              "bytes": 149817
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -3789,15 +3801,16 @@
               "INLINE_FLATTENED": 91,
               "INTERACTION_STATIC": 10,
               "LANGUAGE_EXPORT_ONLY": 1,
+              "LINK_STYLE_APPROXIMATED": 25,
               "SEMANTIC_ATTRIBUTES": 3,
               "STRUCTURE_APPROXIMATED": 87,
               "TEXT_ROLE_APPROXIMATED": 4,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
-            "ms": 16,
-            "backupBytes": 965842,
+            "ms": 17,
+            "backupBytes": 968442,
             "reopened": true,
-            "exportBytes": 919836
+            "exportBytes": 922204
           }
         },
         {
@@ -3966,7 +3979,7 @@
             "native": {
               "components": 300,
               "styleRules": 167,
-              "bytes": 63831
+              "bytes": 64766
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -3978,15 +3991,16 @@
               "INLINE_FLATTENED": 27,
               "INTERACTION_STATIC": 5,
               "LANGUAGE_EXPORT_ONLY": 1,
+              "LINK_STYLE_APPROXIMATED": 10,
               "SEMANTIC_ATTRIBUTES": 2,
               "STRUCTURE_APPROXIMATED": 27,
               "TEXT_ROLE_APPROXIMATED": 3,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
-            "ms": 6,
-            "backupBytes": 882455,
+            "ms": 7,
+            "backupBytes": 883390,
             "reopened": true,
-            "exportBytes": 863704
+            "exportBytes": 864557
           }
         },
         {
@@ -4167,7 +4181,7 @@
             "native": {
               "components": 468,
               "styleRules": 254,
-              "bytes": 95806
+              "bytes": 97557
             },
             "diagnostics": {
               "BODY_STYLE_UNSUPPORTED": 1,
@@ -4179,15 +4193,16 @@
               "INLINE_FLATTENED": 53,
               "INTERACTION_STATIC": 8,
               "LANGUAGE_EXPORT_ONLY": 1,
+              "LINK_STYLE_APPROXIMATED": 17,
               "SEMANTIC_ATTRIBUTES": 3,
               "STRUCTURE_APPROXIMATED": 35,
               "TEXT_ROLE_APPROXIMATED": 3,
               "UTILITY_CLASSES_UNRESOLVED": 1
             },
-            "ms": 8,
-            "backupBytes": 914430,
+            "ms": 9,
+            "backupBytes": 916181,
             "reopened": true,
-            "exportBytes": 885534
+            "exportBytes": 887129
           }
         }
       ],

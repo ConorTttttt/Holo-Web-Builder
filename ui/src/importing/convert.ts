@@ -219,11 +219,21 @@ export function convertDocument(inspection: Inspection, documentId: string): Con
       const verdict = checkLinkUrl(href);
       if (target) item.attributes.href = `#${target}`;
       else if (verdict.ok && !href.startsWith("#") && !/[?#]/.test(href)) item.attributes.href = href;
-      else {
+      if (item.attributes.href === undefined) {
         item.type = "ow-paragraph";
         item.attributes["data-ow"] = "paragraph";
         issue("LINK_REVIEW", "decision", "link", "The destination is empty, unresolved, relative, carries parameters or is outside the allowed URL grammar.", "interaction",
           node, "Assign a destination after reviewing the source.");
+        continue;
+      }
+      const style = styles.get(node.id) ?? {};
+      if (!style["background-color"] && node.attrs.role !== "button") {
+        if (!Object.keys(style).length) rules.push({ selectors: [`#${item.attributes.id}`], style });
+        style["background-color"] = "transparent";
+        style.color ??= "#0000ee";
+        style["font-weight"] ??= "400";
+        for (const side of ["top", "right", "bottom", "left"]) style[`padding-${side}`] ??= "0";
+        issue("LINK_STYLE_APPROXIMATED", "approximate", "plain link", "The unfilled source link remains unfilled. Native links use different text decoration.", "style", node);
       }
     }
     if (doc.direction) issue("DOCUMENT_DIRECTION", "unsupported", "document direction", "Native v1 cannot store text direction.", "content");
