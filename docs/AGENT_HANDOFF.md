@@ -112,3 +112,8 @@ One block per assignment. Update when you start, pause and finish. Keep it short
   `472c240` (`verify-imp1b` 28/28). Corrections: reconcile keeps its error (Reconnect), dashboard
   row wraps at 200 % zoom, KB sizes. Failed run kept: `ab89708` (26/28, screenshot rewrite).
   Release and default enablement NOT authorised.
+- **Owner acceptance (3 Dec 2026):** IMP-1B accepted as a completed milestone; checkpoint
+  `6bb7af1` (29/29, fresh worktree `/mnt/holochain/ows-imp1b-verify`). Step-count history
+  corrected (proposed script had 28 numbered steps; clean-and-pinned restored as step 27).
+  Evidence archived privately. The owner runs a `--site-import` launcher from
+  `/mnt/holochain/ows-imp1b` (`.dev/owner-imp1b`): never stop it; verify in a separate worktree.

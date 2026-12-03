@@ -46,8 +46,9 @@ divergence FAILS (there are no skips in this gate).
 | 18–20 | historical exports | `ui/tests/fixtures/exports` byte-identical to the baseline; digest `8df5057c…b996`; regenerated export equal |
 | 21–22 | `verify-imp1a.sh`, `verify-m6.sh` | the earlier gates still pass on this candidate |
 | 23–26 | artifact scan, no processes, no scopes, final DNA hashes | cleanup and invariants at the end |
+| 27 | clean and pinned | the run ends on the commit it started on, with a clean tree |
 
-28 required steps in total (01–26 plus 15b, 15c).
+29 required steps in total (01–27 plus 15b, 15c).
 
 ## 4. Live acceptance (automated in `ui/tests/e2e/import-imp1b.spec.ts`)
 
@@ -109,32 +110,41 @@ Chrome runs headed with its sandbox on.
 - Device scale and editor zoom are measured here; ACTUAL browser zoom is measured separately in
   the headed acceptance (§4a). They are not equivalent and are reported separately.
 
-## 5a. From the proposed gate to this gate (no coverage removed)
+## 5a. From the proposed gate to this gate
 
-The handoff's proposed script had 24 numbered steps plus 4 mandatory entry-point presence checks
-(28 checks). The 26-step gate that first passed (`2329006`) and this 28-step gate map as follows:
+**Correction (3 December 2026).** An earlier version of this section said the handoff's proposed
+script had "24 numbered steps plus 4 entry-point checks". That was wrong (only its first 24 steps
+had been read). The proposed Agent 7 script has **28 numbered steps** (01–28), plus preflight
+checks that include 4 entry-point presence checks. Its steps 25–27 (artifact scan, owned
+processes, import scopes) were already present, not additions. Its step 28 (`clean-and-pinned`:
+the run must end on the same commit with a clean tree) was only RECORDED in `result.txt` by this
+gate until final acceptance; it is now the failing step 27. The accepted run on `472c240`
+satisfied it (same head at start and end, `clean_at_end: yes`).
 
-| Proposed | Here | Change |
+| Proposed (Agent 7) | This gate | Change |
 | --- | --- | --- |
-| entry points must exist (4 checks) | 09, 15, 17 | stronger: each suite must have EXECUTED, by name, with every test passed and none skipped |
+| preflight: 4 entry-point files must exist and be tracked | 09, 15, 17 | stronger: each suite must have EXECUTED, by name, every test passed, none skipped |
 | 01 fixture manifest | 01 | stronger: hashes must equal the owner's approved inventory |
 | 02 typecheck | 05 | — |
-| 03 build-ui, 04 build-import-child, 05 rebuild DNAs | 02 | merged into one build step (same commands) |
-| 06 DNA hashes, 07 reproducible | 03, 04 | — |
+| 03 build-ui, 04 build-import-child, 05 rebuild DNAs | 02 | merged into one step (same three commands) |
+| 06 approved DNA hashes, 07 reproducible | 03, 04 | — |
 | 08 all unit, 09 IMP-1B unit, 10 unit evidence | 07, 08, 09 | 08 also runs the adversarial isolation suite |
 | 11 backup + export tests, 23 regenerate export | 20 | merged (both test files in one step) |
 | 12 isolation available | 10 | — |
 | 13 editor browser | 12 | — |
 | 14–16 IMP-1B browser host/offline/evidence | 13–15 | — |
-| 17–18 renderer + extended evidence | 16–17 | evidence also requires the 180 historical measurements and the placeholder-free strict comparison |
+| 17–18 renderer + extended evidence | 16–17 | evidence also requires 180 historical measurements and the placeholder-free strict comparison |
 | 19 verify-m6, 20 verify-imp1a | 22, 21 | — |
 | 21–22 historical fixtures and digest | 18–19 | — |
 | 24 final DNA hashes | 26 | — |
-| — | 06, 11, 23, 24, 25 | added: `cargo fmt`, STILL proposals, artifact scan, no processes left, no import scopes left |
-| — | 15b, 15c | added in final acceptance: headed browser zoom, accessibility, interruption |
+| 25 artifact scan, 26 owned processes, 27 import scopes | 23, 24, 25 | — |
+| 28 clean and pinned | 27 | recorded only until final acceptance; failing step since `6bb7af1` |
+| — | 06, 11, 15b, 15c | added: `cargo fmt`, STILL proposals, headed browser zoom/accessibility/interruption + evidence |
 
-No mandatory security, regression, persistence or renderer check was removed; three build
-commands and two export test commands were merged into single steps.
+Count: 28 proposed − 3 by merging (three builds → one, two export tests → one) + 4 added = **29**
+required steps. The 26- and 28-step versions used during the assignment lacked the failing
+clean-and-pinned step. No mandatory security, regression, persistence or renderer check was
+removed; that one end-state check was weakened to a record and has been restored.
 
 ## 6. Owner decisions required before any release
 

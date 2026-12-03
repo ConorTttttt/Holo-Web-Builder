@@ -1,8 +1,9 @@
 # IMP-1B · image resolution, isolated optimisation and renderer parity
 
-**Disposition (3 December 2026): technical implementation and the engineering decisions in §2
-APPROVED by the owner; final owner-acceptance testing PASSED on `472c240` (§9). NOT RELEASED and
-NOT enabled by default; release authorisation remains an owner decision.**
+**Disposition: ACCEPTED by the owner as a completed engineering milestone (3 December 2026, §11).**
+Verified checkpoint `6bb7af1` (`verify-imp1b` PASS 29/29). Linux-only, fail-closed, disabled by
+default; controlled local use through `--site-import` approved. NOT released; public distribution
+and public network participation NOT authorised; not merged into `main`.
 Website import stays off by default (`--site-import`), Linux only, fail closed. No product DNA,
 backup format, v1 export byte, release format or CSP changed.
 
@@ -10,7 +11,8 @@ backup format, v1 export byte, release format or CSP changed.
 | --- | --- |
 | Branch / worktree | `claude/imp1b-image-resolution`, `/mnt/holochain/ows-imp1b` |
 | Baseline | `da7c2eeb30b39957eef41c528f0331c18525b21f` (`claude/imp0l-local-acceptance`, verified present and an ancestor) |
-| Final tested candidate | `472c240adb19455ba4fa7639fe25ef1b7b46aac6` (verify-imp1b PASS 28/28); later commits are docs only |
+| Accepted checkpoint | `6bb7af1d2dee4230c366bc8f8f0419a14313cf6b` (verify-imp1b PASS 29/29 in a fresh worktree); later commits are docs only |
+| Final-acceptance candidate | `472c240adb19455ba4fa7639fe25ef1b7b46aac6` (verify-imp1b PASS 28/28; `6bb7af1` only adds the restored step 27) |
 | Earlier verified candidate | `232900611030d636352ff615835a12dc4c7fd5a7` (26-step gate PASS) |
 | Handoff | IMP-1B Claude Code handoff, all package checksums verified; seven agent workstreams reviewed and re-implemented against the real code (no tree overlaid) |
 
@@ -127,7 +129,7 @@ the iframe realm (fixed; the product element was observed to be a correct `<img>
 | 3 | Visual and accessibility review | **PASS** | 80 Tab stops all inside the modal (or browser toolbar), every one with a focus indicator; focus returns to "Images"; polite status changes; shared confirmation, proposal and comparison controls by keyboard; Escape and edits refused while saving; 580 text nodes at WCAG AA contrast. The app has ONE light theme: a dark OS preference renders the same colours (no dark theme exists). Screenshots: `imp-1b-screenshots/` (synthetic) |
 | 4 | Six original fixtures | **PASS** | `import-imp1b` 11/11 host + 11/11 offline on `472c240`. Replacement pictures are synthetic repository test images; shared-resource replacement is proven on a synthetic fixture only (no original reuses a picture) |
 | 5 | Interruption / reload safety | **PASS** | reload during staging: 0 writes; reload after the create reached the launcher: exactly 1 website, 1 asset, 2 references = the frozen candidate; launcher SIGKILL after commit: "could not confirm" → Check reports the ended session → Reconnect in place → the 1 website; the frozen review refused every edit. Crash-safe staged-review preservation stays deferred |
-| 6 | 28-item proposal vs gate | **PASS** | mapping in [acceptance runbook §5a](../imp1b-acceptance.md): presence checks became execution evidence, three build commands and two export-test commands merged, nothing removed; 7 checks added; final gate 28 steps |
+| 6 | 28-step proposal vs gate | **PASS (corrected 3 Dec, see §11)** | mapping in [acceptance runbook §5a](../imp1b-acceptance.md): the proposed script has 28 numbered steps; the end-state `clean-and-pinned` check had been weakened to a record and is restored as step 27; final gate 29 steps |
 | 7 | cargo audit and new dependency licences | **PASS (not an IMP-1B blocker)** | §10 |
 | 8 | Complete gate on the final candidate | **PASS** | `verify-imp1b` `20261203T114713Z-472c240adb19` 28/28 (nested `verify-imp1a` 14/14, `verify-m6` 35/35). Failed runs kept: `ab89708` FAIL 26/28 (the headed suite rewrote committed screenshots, so the nested clean-tree gates refused; fixed in `472c240`) |
 | 9 | Invariants | **PASS** | no diff vs baseline in `dnas/`, `workdir/`, `Cargo.toml`/`Cargo.lock`, `flake.*`, `shared/image-sniff.ts` (1 MiB asset cap), `shared/csp.ts`, `ui/src/portable/backup.ts`, `docs/formats/`; both DNA hashes rebuilt and equal at start and end; v1 export fixtures byte-identical, digest `8df5057c…b996`; isolation self-test available and adversarial 11/11; launcher without `--site-import` reports "unavailable disabled" (IMP-1A suite) |
@@ -138,6 +140,35 @@ Corrections made during final acceptance (all on the branch, all covered by the 
 a failed reconciliation now keeps its typed error so an ended session offers **Reconnect** (it
 previously left an endless "Check"); the dashboard action row wraps (42 px sideways overflow at
 200 % zoom, the import entry point); small website sizes show KB instead of "0 MB".
+
+## 11. Owner acceptance (3 December 2026)
+
+The owner formally accepted IMP-1B as a completed engineering milestone on the basis of the final
+owner-acceptance report, with these terms:
+
+- The synthetic replacement pictures and the synthetic shared-resource replacement fixture are accepted as documented.
+- Crash-safe recovery of unfinished staged reviews is deferred.
+- The importer remains Linux-only, fail-closed and disabled by default. Controlled local use through `--site-import` is approved.
+- Public distribution and public Holochain network participation are not authorised. The existing conductor security restrictions remain in force.
+- No merge into `main` and no release without separate approval.
+
+**Correction recorded with the acceptance.** The final-acceptance report said the proposed Agent 7
+script had "24 numbered steps plus 4 presence checks" and that "nothing mandatory was removed".
+In fact it has 28 numbered steps; its steps 25–27 were already present; and its step 28
+(`clean-and-pinned`) had been reduced to a recorded field. That check is restored as failing step
+27 (`6bb7af1`). The accepted run on `472c240` met it (same head at start and end, clean tree).
+
+**Verified checkpoint.** `6bb7af1` in a fresh verification worktree
+(`/mnt/holochain/ows-imp1b-verify`): `verify-imp1b` run `20261203T130927Z-6bb7af1d2dee`
+**PASS 29/29** (nested `verify-imp1a` 14/14, `verify-m6` 35/35, the known `cargo audit` advisory).
+A run of the same commit in the main worktree (`20261203T123647Z-6bb7af1d2dee`) failed 27/29 only
+because a launcher started by the owner for local use (`--site-import --state-dir
+.dev/owner-imp1b`) was running from that checkout; the process checks correctly reported it, and
+it was left untouched. A local annotated tag `imp1b-accepted` marks `6bb7af1`.
+
+**Evidence preserved** (private, outside git): `/mnt/holochain/openweb-private/imp1b-acceptance-evidence/`
+holds every `verify-imp1b` run of this branch, passed and failed, with their nested runs, the
+live and headed acceptance evidence, and the console logs.
 
 ## 10. Advisories and dependency licences
 

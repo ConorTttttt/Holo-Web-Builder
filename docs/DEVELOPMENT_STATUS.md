@@ -84,3 +84,10 @@ replacement files not supplied. [Report](importing/imp-1b.md)
 PASSED on `472c240` (`verify-imp1b` 28/28, nested imp1a 14/14, m6 35/35), including actual browser
 zoom 75–200 % in a headed browser, accessibility and interruption safety. Not released, not
 enabled by default; release authorisation pending.
+
+**3 December 2026 — IMP-1B ACCEPTED** by the owner as a completed engineering milestone.
+Checkpoint `6bb7af1` (`verify-imp1b` 29/29, fresh worktree; tag `imp1b-accepted`, local).
+Linux-only, fail-closed, disabled by default; local `--site-import` use approved. Not merged into
+`main`, not released; public distribution and public network participation not authorised. Next:
+project consolidation and Design Engine assessment (`docs/plan/consolidation-and-design-engine-assessment.md`)
+for review; no implementation milestone started.
