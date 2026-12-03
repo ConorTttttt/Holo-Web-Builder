@@ -35,8 +35,10 @@ test.setTimeout(900_000);
 
 const PRIVATE = process.env["OPENWEB_IMPORT_PRIVATE"];
 const OUT = path.join(ROOT, ".dev/t", `imp1b-accept-${Date.now().toString(36)}`);
-const SHOTS = path.join(ROOT, "docs/importing/imp-1b-screenshots");
 mkdirSync(OUT, { recursive: true });
+// Synthetic screenshots go to the docs only when capturing (OPENWEB_CAPTURE=1), never during a
+// verification run (which must leave the committed tree untouched).
+const SHOTS = process.env["OPENWEB_CAPTURE"] === "1" ? path.join(ROOT, "docs/importing/imp-1b-screenshots") : OUT;
 mkdirSync(SHOTS, { recursive: true });
 const evidence: Record<string, unknown> = { started: new Date().toISOString(), display: process.env["DISPLAY"] };
 const record = (k: string, v: unknown): void => {
