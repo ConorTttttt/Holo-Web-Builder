@@ -396,6 +396,17 @@ describe("IMP-1B staged candidate controller", () => {
     expect(stage.view().phase).toBe("created");
     expect(r.calls.creates).toHaveLength(1);
   });
+  it("a check that fails with an ended session keeps that typed error (so the dialog offers Reconnect) and stays unresolved", async () => {
+    const r = repos({ createReplies: ["lost"] });
+    const { stage } = await controllerFor(SHARED_PAGE, {}, r);
+    ackAll(stage);
+    await stage.createWebsite(0);
+    (r.project as unknown as { list: () => Promise<unknown> }).list = async () => ({ ok: false, error: { code: "SESSION_EXPIRED", message: "Session ended." } });
+    await stage.reconcile();
+    expect(stage.view().phase).toBe("uncertain");
+    expect(stage.view().saveFailure).toMatchObject({ outcome: "unknown", error: { code: "SESSION_EXPIRED" } });
+    expect(() => stage.discard()).toThrow(StageError);
+  });
   it("a confirmed rejection may return to review with fresh approvals and fresh ids next time", async () => {
     const r = repos({ createReplies: ["reject", "ok"] });
     const { stage } = await controllerFor(SHARED_PAGE, {}, r);

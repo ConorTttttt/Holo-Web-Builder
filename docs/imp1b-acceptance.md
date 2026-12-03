@@ -41,10 +41,13 @@ divergence FAILS (there are no skips in this gate).
 | 11 | STILL proposals | BOTH lossless proposals (PNG and WebP) strictly below 1,048,576 bytes at 896×1200 with exact RGBA, checked by an independent decoder |
 | 12 | browser editor project | editor, app and security suites with the canvas `<img>` renderer |
 | 13–15 | `import-imp1b` host and offline namespace + evidence | the live suite (§4) passes once each, on the host and inside `unshare --net` |
+| 15b–15c | `import-imp1b-acceptance` (headed, private Xvfb) + evidence | §4a: ACTUAL browser zoom 75/100/125/150/200 %, accessibility review, reload and launcher-kill interruption; 9 tests, each passed once |
 | 16–17 | renderer parity + evidence | §5 matrices, all zero, complete |
 | 18–20 | historical exports | `ui/tests/fixtures/exports` byte-identical to the baseline; digest `8df5057c…b996`; regenerated export equal |
 | 21–22 | `verify-imp1a.sh`, `verify-m6.sh` | the earlier gates still pass on this candidate |
 | 23–26 | artifact scan, no processes, no scopes, final DNA hashes | cleanup and invariants at the end |
+
+28 required steps in total (01–26 plus 15b, 15c).
 
 ## 4. Live acceptance (automated in `ui/tests/e2e/import-imp1b.spec.ts`)
 
@@ -69,6 +72,30 @@ divergence FAILS (there are no skips in this gate).
 Replacement pictures for the original fixtures are repository test images (approved replacement
 files were not supplied); STILL uses its own optimiser proposal.
 
+## 4a. Final owner acceptance (headed browser, `ui/tests/e2e/import-imp1b-acceptance.spec.ts`)
+
+Run through `scripts/run-headed.sh`: a private Xvfb display from the pinned nixpkgs; the owner's
+desktop session (`DISPLAY`/`WAYLAND_DISPLAY`) is removed and the spec refuses any other display.
+Chrome runs headed with its sandbox on.
+
+- **Actual browser zoom** is the browser's own page zoom (the profile default zoom level, the
+  same HostZoomMap that Ctrl +/- changes; a real Ctrl+= keystroke into the window gave Chrome's
+  110 % step through the same mechanism). It is checked at start: CSS viewport = window ÷ zoom and
+  `devicePixelRatio` = zoom at device scale 1. It is NOT a device scale factor (which keeps the CSS
+  viewport) and NOT the editor's zoom (which scales the canvas frame only).
+- Per zoom level: canvas vs exported website x/y/w/h + image natural size at 0 px for the
+  editor's desktop/tablet/mobile widths (the export is laid out at the canvas frame's EXACT,
+  possibly fractional width), selection overlay outside the flow, replacement control within the
+  window and a real replacement, import dialog within the window, no sideways page overflow.
+- Accessibility: Tab order stays in the modal dialog (and the browser toolbar), every stop shows a
+  focus indicator, focus returns to the Images heading after a change, polite status announcement
+  changes, shared confirmation and comparison controls by keyboard, Escape and edits refused while
+  saving, WCAG AA text contrast of every visible text node. The app has one (light) theme; a dark
+  OS preference renders the same accessible colours.
+- Interruption: reload during staging writes nothing; reload after the create reached the launcher
+  gives exactly one website with exactly the frozen content; launcher killed after the commit →
+  "could not confirm" → Check reports the ended session → Reconnect in place → the ONE website.
+
 ## 5. Renderer parity (`ui/tests/renderer-parity.mjs`)
 
 - Historical matrix: 10 projects (2 existing, 2 synthetic, 6 original) × 6 widths × 3 device
@@ -79,8 +106,35 @@ files were not supplied); STILL uses its own optimiser proposal.
   overflow/placeholder contract all equal. Written to `renderer-parity-imp1b.json`.
 - Tolerance 0 CSS px, unrounded. Placeholder omission from the export is logged, never compared
   loosely. Crop is a geometry oracle (object-fit maths), not a compositor screenshot comparison.
-- Browser-chrome zoom: **BLOCKED** (not controllable in headless Chromium); device scale and
-  editor zoom are not equivalent and are reported separately.
+- Device scale and editor zoom are measured here; ACTUAL browser zoom is measured separately in
+  the headed acceptance (§4a). They are not equivalent and are reported separately.
+
+## 5a. From the proposed gate to this gate (no coverage removed)
+
+The handoff's proposed script had 24 numbered steps plus 4 mandatory entry-point presence checks
+(28 checks). The 26-step gate that first passed (`2329006`) and this 28-step gate map as follows:
+
+| Proposed | Here | Change |
+| --- | --- | --- |
+| entry points must exist (4 checks) | 09, 15, 17 | stronger: each suite must have EXECUTED, by name, with every test passed and none skipped |
+| 01 fixture manifest | 01 | stronger: hashes must equal the owner's approved inventory |
+| 02 typecheck | 05 | — |
+| 03 build-ui, 04 build-import-child, 05 rebuild DNAs | 02 | merged into one build step (same commands) |
+| 06 DNA hashes, 07 reproducible | 03, 04 | — |
+| 08 all unit, 09 IMP-1B unit, 10 unit evidence | 07, 08, 09 | 08 also runs the adversarial isolation suite |
+| 11 backup + export tests, 23 regenerate export | 20 | merged (both test files in one step) |
+| 12 isolation available | 10 | — |
+| 13 editor browser | 12 | — |
+| 14–16 IMP-1B browser host/offline/evidence | 13–15 | — |
+| 17–18 renderer + extended evidence | 16–17 | evidence also requires the 180 historical measurements and the placeholder-free strict comparison |
+| 19 verify-m6, 20 verify-imp1a | 22, 21 | — |
+| 21–22 historical fixtures and digest | 18–19 | — |
+| 24 final DNA hashes | 26 | — |
+| — | 06, 11, 23, 24, 25 | added: `cargo fmt`, STILL proposals, artifact scan, no processes left, no import scopes left |
+| — | 15b, 15c | added in final acceptance: headed browser zoom, accessibility, interruption |
+
+No mandatory security, regression, persistence or renderer check was removed; three build
+commands and two export test commands were merged into single steps.
 
 ## 6. Owner decisions required before any release
 

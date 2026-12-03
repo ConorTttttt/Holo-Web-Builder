@@ -236,6 +236,11 @@
   align-items: center;
   gap: var(--ow-space-2);
 }
+/* IMP-1B acceptance: the dashboard's action row wraps instead of overflowing sideways at 200 %
+   browser zoom (an 800 CSS px window). */
+.ow-inline--wrap {
+  flex-wrap: wrap;
+}
 
 /* Status bar */
 .ow-statusbar {

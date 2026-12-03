@@ -316,7 +316,7 @@ export function ImportWebsiteDialog({ open, onClose, existing, onImported, conne
             ) : null}
             <section aria-labelledby="iw-preview-h">
               <h3 id="iw-preview-h">Preview of the generated website</h3>
-              <p className="ow-muted">This is exactly what OpenWeb Studio will export, not the original page. Missing pictures are left out here and in exports until you choose them. Website files: {MB(c.exportBytes)}.</p>
+              <p className="ow-muted">This is exactly what OpenWeb Studio will export, not the original page. Missing pictures are left out here and in exports until you choose them. Website files: {c.exportBytes < 100 * 1024 ? `${Math.max(1, Math.ceil(c.exportBytes / 1024))} KB` : MB(c.exportBytes)}.</p>
               <div className="ow-segmented" role="group" aria-label="Preview width">
                 {PREVIEW.map((p) => (
                   <button key={p.id} type="button" className="ow-btn ow-btn--ghost ow-btn--sm" aria-pressed={previewWidth === p.id} data-testid={`iw-preview-${p.id}`} onClick={() => setPreviewWidth(p.id)}>

@@ -110,6 +110,21 @@ for (const file of process.argv.slice(2)) {
   console.log(file, tests.length, "passed once each");
 }
 JS
+# Final owner acceptance: HEADED Chrome on a private Xvfb display (never the owner's desktop):
+# ACTUAL browser zoom 75–200 %, accessibility review, reload and launcher-kill interruption.
+step 15b-e2e-imp1b-acceptance-headed bash scripts/run-headed.sh bash -c "cd ui && OPENWEB_IMPORT_LIVE=1 OPENWEB_IMPORT_PRIVATE='$PRIV' PLAYWRIGHT_JSON_OUTPUT_FILE='$OUT/imp1b-acceptance.json' npx playwright test --project=import-imp1b-acceptance --reporter=json,list"
+step 15c-acceptance-evidence node --input-type=module - "$OUT/imp1b-acceptance.json" <<'JS'
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const r = JSON.parse(readFileSync(process.argv[2], "utf8"));
+assert(r.stats.expected > 0 && r.stats.skipped === 0 && r.stats.unexpected === 0 && r.stats.flaky === 0, "acceptance tests missing, skipped, flaky or failed");
+const tests = [];
+const walk = (s) => { for (const sp of s.specs ?? []) for (const t of sp.tests) tests.push({ title: sp.title, t }); for (const c of s.suites ?? []) walk(c); };
+for (const s of r.suites) walk(s);
+assert(tests.length === 9 && tests.every(({ t }) => t.projectName === "import-imp1b-acceptance" && t.results.length === 1 && t.results[0].status === "passed"), "every acceptance test must pass exactly once");
+for (const z of ["75", "100", "125", "150", "200"]) assert(tests.some(({ title }) => title.startsWith(`actual browser zoom ${z} %`)), `browser zoom ${z} % missing`);
+console.log(tests.length, "acceptance tests passed once each (actual browser zoom 75/100/125/150/200 %, accessibility, interruption)");
+JS
 step 16-renderer-parity             bash -c "node ui/tests/renderer-parity.mjs '$OUT/renderer' '$PRIV/manifest.json'"
 step 17-renderer-evidence node --input-type=module - "$OUT/renderer" <<'JS'
 import assert from "node:assert/strict";

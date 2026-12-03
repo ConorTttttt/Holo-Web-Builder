@@ -70,7 +70,7 @@ export function DashboardScreen({ connection, navigate }: { connection: Connecti
             <h1>Your websites</h1>
             <p className="ow-muted">Create a website, edit it visually, and save it privately on this computer.</p>
           </div>
-          <div className="ow-inline">
+          <div className="ow-inline ow-inline--wrap">
             <Button
               variant="secondary"
               icon="upload"

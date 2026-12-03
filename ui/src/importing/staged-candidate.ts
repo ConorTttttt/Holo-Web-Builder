@@ -376,7 +376,13 @@ export class StagedCandidateController {
       if (r.state === "found") {
         this.#summary = r.summary;
         this.#phase = "created";
-      } else this.#phase = r.state === "absent" ? "retry-ready" : "uncertain";
+      } else if (r.state === "absent") this.#phase = "retry-ready";
+      else {
+        // Keep the check's own typed error: an ended session must offer Reconnect, not a
+        // "Check" that can never succeed (IMP-1B acceptance finding).
+        this.#saveFailure = { message: r.error.message, error: r.error, outcome: "unknown" };
+        this.#phase = "uncertain";
+      }
     } catch {
       this.#phase = "uncertain";
     } finally {

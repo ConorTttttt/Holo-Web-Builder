@@ -55,6 +55,9 @@ export default defineConfig({
     ...(process.env["OPENWEB_IMPORT_LIVE"] === "1" ? [{ name: "import-website", testMatch: /import-website\.spec\.ts/, workers: 1, timeout: 900_000 } as never] : []),
     // IMP-1B image resolution, original fixtures and live lifecycle geometry (opt-in like IMP-1A).
     ...(process.env["OPENWEB_IMPORT_LIVE"] === "1" ? [{ name: "import-imp1b", testMatch: /import-imp1b\.spec\.ts/, workers: 1, timeout: 900_000 } as never] : []),
+    // IMP-1B final acceptance: HEADED Chrome on a private Xvfb display (scripts/run-headed.sh) for
+    // actual browser zoom, plus accessibility and interruption checks. Never on the owner's desktop.
+    ...(process.env["OPENWEB_IMPORT_LIVE"] === "1" && process.env["OPENWEB_XVFB_DISPLAY"] !== undefined ? [{ name: "import-imp1b-acceptance", testMatch: /import-imp1b-acceptance\.spec\.ts/, workers: 1, timeout: 900_000 } as never] : []),
   ],
   webServer: {
     command: `npx vite preview --port ${PREVIEW_PORT} --strictPort`,
