@@ -31,6 +31,7 @@ hashes="w=\$(hc dna hash dnas/site_builder/workdir/site_builder.dna); p=\$(hc dn
 # write evidence into the checkout.
 OUT="$ROOT/$OUT"
 export OPENWEB_VERIFY_OUT="$OUT"
+HEAD_AT_START=$(git rev-parse HEAD)
 
 # 01: baseline, platform and the private fixture inventory (no fixture byte is copied or logged).
 step 01-preflight-and-fixtures node --input-type=module - "$ROOT" "$BASE" "$PRIV" "$BASE_PRIV" "$INVENTORY" <<'JS'
@@ -162,4 +163,7 @@ step 23-artifact-scan              node scripts/scan-artifacts.ts
 step 24-no-processes-left          bash scripts/lib/check-owned-processes.sh
 step 25-no-import-scopes-left      bash -c '! systemctl --user list-units "owimport-*" --all --no-legend | grep .'
 step 26-dna-hashes-final           bash -c "$hashes"
+# The proposed gate's step 28: the run ends on the SAME commit with a clean tree (restored as a
+# failing check after final acceptance; earlier runs only recorded it in result.txt).
+step 27-clean-and-pinned           bash -c 'h=$(git rev-parse HEAD); s=$(git status --porcelain); echo "head $h"; test "$h" = "$1" && test -z "$s"' _ "$HEAD_AT_START"
 verify_finish
