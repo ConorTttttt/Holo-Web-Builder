@@ -1,6 +1,8 @@
 # IMP-1B · image resolution, isolated optimisation and renderer parity
 
-**Disposition: integration candidate, NOT ACCEPTED and NOT RELEASED.** Owner review is required.
+**Disposition (3 December 2026): technical implementation and the engineering decisions in §2
+APPROVED by the owner; final owner-acceptance testing PASSED on `472c240` (§9). NOT RELEASED and
+NOT enabled by default; release authorisation remains an owner decision.**
 Website import stays off by default (`--site-import`), Linux only, fail closed. No product DNA,
 backup format, v1 export byte, release format or CSP changed.
 
@@ -8,7 +10,8 @@ backup format, v1 export byte, release format or CSP changed.
 | --- | --- |
 | Branch / worktree | `claude/imp1b-image-resolution`, `/mnt/holochain/ows-imp1b` |
 | Baseline | `da7c2eeb30b39957eef41c528f0331c18525b21f` (`claude/imp0l-local-acceptance`, verified present and an ancestor) |
-| Verified candidate | `232900611030d636352ff615835a12dc4c7fd5a7` (code); this report is a later docs-only commit |
+| Final tested candidate | `472c240adb19455ba4fa7639fe25ef1b7b46aac6` (verify-imp1b PASS 28/28); later commits are docs only |
+| Earlier verified candidate | `232900611030d636352ff615835a12dc4c7fd5a7` (26-step gate PASS) |
 | Handoff | IMP-1B Claude Code handoff, all package checksums verified; seven agent workstreams reviewed and re-implemented against the real code (no tree overlaid) |
 
 ## 1. What was integrated
@@ -77,8 +80,9 @@ replacement files were not supplied**. Private screenshots and evidence stay und
 | IMP-1B 13 scenarios × 6 widths × 3 scales × editor zoom 75/100/125 | 702 (234 combos) | **0 px** | crop, aspect, natural size, surrounding layout, overflow and placeholder contract all equal |
 | Live lifecycle (STILL: created, reopened, restarted, restored) × 6 widths | 24 | **0 px** | 279 elements each, overflow equal |
 
-Browser-chrome zoom: **BLOCKED** (headless Chromium has none; device scale and editor zoom are
-reported separately and are not equivalent). Crop is a geometry oracle, not screenshot equality.
+Actual browser zoom 75–200 % was measured in a headed browser in final acceptance (§9); device
+scale and editor zoom above are separate and not equivalent. (The headless parity harness still
+labels browser-chrome zoom as not measurable there.) Crop is a geometry oracle, not screenshot equality.
 
 ## 6. Security
 
@@ -114,10 +118,50 @@ Earlier runs on this branch were **not** passes and are kept as evidence:
 `ui/.dev` (relative path; fixed), and updated canvas test helpers used `instanceof` across
 the iframe realm (fixed; the product element was observed to be a correct `<img>`).
 
+## 9. Final owner acceptance (3 December 2026, candidate `472c240`)
+
+| # | Requirement | Disposition | Evidence |
+| --- | --- | --- | --- |
+| 1 | Remote head and tested commit | **PASS** | start `b4a48d8` = remote; final tested `472c240`; pushed head reported in the handoff |
+| 2 | Actual browser zoom 75/100/125/150/200 % | **PASS** | headed Chrome, private Xvfb (`scripts/run-headed.sh`). Verified real page zoom: CSS viewport 2133/1600/1280/1067/800 for a 1600 px window, `devicePixelRatio` = zoom (a real Ctrl+= keystroke gives Chrome's own 110 % via the same mechanism). Canvas vs export 0 px for desktop/tablet/mobile at every level (desktop frame widths 1565.33/1032/712/498.67/232 CSS px, measured at the exact fractional width); stored picture natural size equal; selection overlay does not move the picture; replacement control within the window and a real replacement; dialog within the window; page and editor sideways overflow 0 px |
+| 3 | Visual and accessibility review | **PASS** | 80 Tab stops all inside the modal (or browser toolbar), every one with a focus indicator; focus returns to "Images"; polite status changes; shared confirmation, proposal and comparison controls by keyboard; Escape and edits refused while saving; 580 text nodes at WCAG AA contrast. The app has ONE light theme: a dark OS preference renders the same colours (no dark theme exists). Screenshots: `imp-1b-screenshots/` (synthetic) |
+| 4 | Six original fixtures | **PASS** | `import-imp1b` 11/11 host + 11/11 offline on `472c240`. Replacement pictures are synthetic repository test images; shared-resource replacement is proven on a synthetic fixture only (no original reuses a picture) |
+| 5 | Interruption / reload safety | **PASS** | reload during staging: 0 writes; reload after the create reached the launcher: exactly 1 website, 1 asset, 2 references = the frozen candidate; launcher SIGKILL after commit: "could not confirm" → Check reports the ended session → Reconnect in place → the 1 website; the frozen review refused every edit. Crash-safe staged-review preservation stays deferred |
+| 6 | 28-item proposal vs gate | **PASS** | mapping in [acceptance runbook §5a](../imp1b-acceptance.md): presence checks became execution evidence, three build commands and two export-test commands merged, nothing removed; 7 checks added; final gate 28 steps |
+| 7 | cargo audit and new dependency licences | **PASS (not an IMP-1B blocker)** | §10 |
+| 8 | Complete gate on the final candidate | **PASS** | `verify-imp1b` `20261203T114713Z-472c240adb19` 28/28 (nested `verify-imp1a` 14/14, `verify-m6` 35/35). Failed runs kept: `ab89708` FAIL 26/28 (the headed suite rewrote committed screenshots, so the nested clean-tree gates refused; fixed in `472c240`) |
+| 9 | Invariants | **PASS** | no diff vs baseline in `dnas/`, `workdir/`, `Cargo.toml`/`Cargo.lock`, `flake.*`, `shared/image-sniff.ts` (1 MiB asset cap), `shared/csp.ts`, `ui/src/portable/backup.ts`, `docs/formats/`; both DNA hashes rebuilt and equal at start and end; v1 export fixtures byte-identical, digest `8df5057c…b996`; isolation self-test available and adversarial 11/11; launcher without `--site-import` reports "unavailable disabled" (IMP-1A suite) |
+| 10 | Docs and Notion | **PASS** | this section, runbook, status, handoff, Notion Project Hub |
+| 11 | Commit, push, equality | **PASS** | see handoff |
+
+Corrections made during final acceptance (all on the branch, all covered by the passing run):
+a failed reconciliation now keeps its typed error so an ended session offers **Reconnect** (it
+previously left an endless "Check"); the dashboard action row wraps (42 px sideways overflow at
+200 % zoom, the import entry point); small website sizes show KB instead of "0 MB".
+
+## 10. Advisories and dependency licences
+
+- **New npm dependencies** (`@jsquash/png 3.1.1`, `@jsquash/oxipng 2.3.0`, `@jsquash/webp 1.5.0`,
+  `wasm-feature-detect 1.10.1`): Apache-2.0 packages; codec notices MIT (OxiPNG) and BSD-3-Clause
+  (libwebp; the PNG codec ships the same BSD text). `npm audit`: 0 vulnerabilities. Build-time
+  only, embedded in the sandboxed child. Notices must be carried on any future distribution.
+  **No blocker.**
+- **cargo audit** (advisory in `verify-m6` step 30): 11 vulnerability records (`quinn-proto` ×5,
+  `zip` ×4, `libsqlite3-sys`, `ruzstd`, `memmap2`, `rustls-pemfile`) and 8 warnings. `Cargo.lock`
+  is **unchanged** by IMP-1B. None of the vulnerable crates is in the zomes' WebAssembly
+  dependency tree (`cargo tree --target wasm32-unknown-unknown`); there only `paste`, `pin-utils`
+  and `proc-macro-error` appear, as build-time macros with "unmaintained" warnings. They belong to
+  the native Holochain conductor/test tree, the existing product-level blocker for public network
+  participation (`docs/DEVELOPMENT_STATUS.md`). **Not an IMP-1B blocker; still a blocker for any
+  public-network release of the product as a whole.**
+
 ## 8. Limitations and next step
 
-- Not released; owner review of §2 decisions required. Browser-chrome zoom unmeasured.
-- Approved replacement files for the originals were not supplied.
+- Not released and not enabled by default; release authorisation is an owner decision.
+- Approved replacement files for the originals were not supplied (synthetic test pictures used).
 - No crash/reload recovery of a staged review; no removal path for privately stored images of an abandoned attempt (unchanged from IMP-1A).
-- Recommended next assignment: owner review of this candidate and the §2 decisions; then a short
-  IMP-1B.1 for the approved replacement files and a headed-browser zoom check if required.
+- Release readiness: IMP-1B is technically ready for an owner release decision (all acceptance
+  requirements PASS). Before any release: decide enablement (still `--site-import`, Linux only),
+  carry the codec notices, and keep the existing conductor-advisory restriction on public network
+  participation. Optional follow-up: re-run the original-fixture replacements with approved
+  pictures.

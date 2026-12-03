@@ -108,3 +108,7 @@ One block per assignment. Update when you start, pause and finish. Keep it short
 - **Outstanding / blockers:** owner review of the decisions in `docs/importing/imp-1b.md` §2;
   approved replacement files; browser-chrome zoom (BLOCKED in headless Chromium). Not released.
 - **Commits / PRs:** see the branch; no PR opened.
+- **Final acceptance (3 Dec 2026):** owner approved the implementation; acceptance PASSED on
+  `472c240` (`verify-imp1b` 28/28). Corrections: reconcile keeps its error (Reconnect), dashboard
+  row wraps at 200 % zoom, KB sizes. Failed run kept: `ab89708` (26/28, screenshot rewrite).
+  Release and default enablement NOT authorised.

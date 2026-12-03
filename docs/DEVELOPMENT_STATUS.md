@@ -78,4 +78,9 @@ sandbox, staged-candidate controller and review UI, canvas `<img>` renderer pari
 Candidate `2329006`: `verify-imp1b` PASS 26/26 (nested `verify-imp1a` 14/14, `verify-m6` 35/35);
 STILL PNG 904,503 B and WebP 731,488 B, both lossless with exact RGBA; all six original fixtures
 pass; renderer 0 px over 702 + 180 + 24 measurements. Browser-chrome zoom BLOCKED; approved
-replacement files not supplied. Awaiting owner review. [Report](importing/imp-1b.md)
+replacement files not supplied. [Report](importing/imp-1b.md)
+
+**3 December 2026:** owner approved the IMP-1B implementation and decisions; final acceptance
+PASSED on `472c240` (`verify-imp1b` 28/28, nested imp1a 14/14, m6 35/35), including actual browser
+zoom 75–200 % in a headed browser, accessibility and interruption safety. Not released, not
+enabled by default; release authorisation pending.
